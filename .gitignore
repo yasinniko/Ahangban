@@ -1,0 +1,31 @@
+# Music library (user media; do not commit)
+H/
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Flutter / Dart
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+coverage/
+
+# Rust
+**/target/
+**/*.pdb
+
+# Misc
+*.log
+.env
+.env.*
+**/local.properties

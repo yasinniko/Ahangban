@@ -1,0 +1,18 @@
+# MuseSync Cursor Rules
+
+# Architectural boundaries
+- Never refactor folder structure unless explicitly instructed.
+- Never rename public classes.
+- Never remove existing code without replacing it with a better implementation.
+- Always preserve backward compatibility.
+
+# Git rules
+- Treat every phase as a Git commit.
+- Never modify completed phases unless fixing a bug.
+- Every phase must compile successfully.
+
+# Code quality rules
+- Avoid O(n^2) (and worse) algorithms in hot paths.
+- Prefer streaming over loading entire collections into memory.
+- Use memory efficiently.
+- Profile critical paths and optimize based on measurements.
