@@ -1,0 +1,49 @@
+import 'package:freezed_annotation/freezed_annotation.dart';
+
+part 'job.freezed.dart';
+
+enum JobType {
+  libraryScan,
+  metadataEnrichment,
+  fingerprintGeneration,
+  artworkFetch,
+  tagWrite,
+}
+
+enum JobStatus {
+  pending,
+  running,
+  paused,
+  completed,
+  failed,
+  cancelled,
+}
+
+@freezed
+abstract class Job with _$Job {
+  const Job._();
+
+  const factory Job({
+    required String id,
+    required JobType type,
+    required JobStatus status,
+    @Default(0.0) double progress,
+    required DateTime createdAt,
+    DateTime? updatedAt,
+    DateTime? startedAt,
+    DateTime? completedAt,
+    String? errorMessage,
+    @Default(<String, String>{}) Map<String, String> payload,
+  }) = _Job;
+
+  bool get canPause => status == JobStatus.running;
+  bool get canResume => status == JobStatus.paused;
+  bool get canCancel =>
+      status == JobStatus.pending ||
+      status == JobStatus.running ||
+      status == JobStatus.paused;
+  bool get isTerminal =>
+      status == JobStatus.completed ||
+      status == JobStatus.failed ||
+      status == JobStatus.cancelled;
+}
