@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../core/ui_message.dart';
+import '../providers/settings_providers.dart';
 import '../theme/app_theme.dart';
 
 class AppShell extends ConsumerWidget {
@@ -15,6 +16,9 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Ensure settings (workers / theme / rate limits) hydrate at app start.
+    ref.watch(settingsProvider);
+
     ref.listen(uiMessageProvider, (previous, next) {
       if (next == null) {
         return;
@@ -48,10 +52,35 @@ class AppShell extends ConsumerWidget {
                 padding: EdgeInsets.only(top: 8, bottom: 16),
                 child: Icon(Icons.library_music),
               ),
-              trailing: _ThemeToggle(onPressed: () {
-                ref.read(themeModeProvider.notifier).toggleLightDark();
-              }),
+              trailing: Column(
+                children: [
+                  IconButton(
+                    tooltip: 'Settings',
+                    onPressed: () => context.push('/settings'),
+                    icon: const Icon(Icons.settings_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'History & Logs',
+                    onPressed: () => context.push('/history'),
+                    icon: const Icon(Icons.history),
+                  ),
+                  _ThemeToggle(onPressed: () {
+                    final current = ref.read(themeModeProvider);
+                    final next = switch (current) {
+                      ThemeMode.light => 'dark',
+                      ThemeMode.dark => 'light',
+                      ThemeMode.system => 'dark',
+                    };
+                    ref.read(settingsProvider.notifier).setThemeMode(next);
+                  }),
+                ],
+              ),
               destinations: const [
+                NavigationRailDestination(
+                  icon: Icon(Icons.dashboard_outlined),
+                  selectedIcon: Icon(Icons.dashboard),
+                  label: Text('Home'),
+                ),
                 NavigationRailDestination(
                   icon: Icon(Icons.queue_music_outlined),
                   selectedIcon: Icon(Icons.queue_music),
@@ -87,9 +116,26 @@ class AppShell extends ConsumerWidget {
           title: Text(_titleForIndex(navigationShell.currentIndex)),
           actions: [
             IconButton(
+              tooltip: 'History & Logs',
+              onPressed: () => context.push('/history'),
+              icon: const Icon(Icons.history),
+            ),
+            IconButton(
+              tooltip: 'Settings',
+              onPressed: () => context.push('/settings'),
+              icon: const Icon(Icons.settings_outlined),
+            ),
+            IconButton(
               tooltip: 'Toggle theme',
-              onPressed: () =>
-                  ref.read(themeModeProvider.notifier).toggleLightDark(),
+              onPressed: () {
+                final current = ref.read(themeModeProvider);
+                final next = switch (current) {
+                  ThemeMode.light => 'dark',
+                  ThemeMode.dark => 'light',
+                  ThemeMode.system => 'dark',
+                };
+                ref.read(settingsProvider.notifier).setThemeMode(next);
+              },
               icon: const Icon(Icons.brightness_6_outlined),
             ),
           ],
@@ -104,6 +150,11 @@ class AppShell extends ConsumerWidget {
             Padding(
               padding: EdgeInsets.fromLTRB(16, 24, 16, 12),
               child: Text('MuseSync'),
+            ),
+            NavigationDrawerDestination(
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard),
+              label: Text('Home'),
             ),
             NavigationDrawerDestination(
               icon: Icon(Icons.queue_music_outlined),
@@ -136,9 +187,26 @@ class AppShell extends ConsumerWidget {
         title: Text(_titleForIndex(navigationShell.currentIndex)),
         actions: [
           IconButton(
+            tooltip: 'History & Logs',
+            onPressed: () => context.push('/history'),
+            icon: const Icon(Icons.history),
+          ),
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => context.push('/settings'),
+            icon: const Icon(Icons.settings_outlined),
+          ),
+          IconButton(
             tooltip: 'Toggle theme',
-            onPressed: () =>
-                ref.read(themeModeProvider.notifier).toggleLightDark(),
+            onPressed: () {
+              final current = ref.read(themeModeProvider);
+              final next = switch (current) {
+                ThemeMode.light => 'dark',
+                ThemeMode.dark => 'light',
+                ThemeMode.system => 'dark',
+              };
+              ref.read(settingsProvider.notifier).setThemeMode(next);
+            },
             icon: const Icon(Icons.brightness_6_outlined),
           ),
         ],
@@ -148,6 +216,11 @@ class AppShell extends ConsumerWidget {
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: navigationShell.goBranch,
         destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.dashboard_outlined),
+            selectedIcon: Icon(Icons.dashboard),
+            label: 'Home',
+          ),
           NavigationDestination(
             icon: Icon(Icons.queue_music_outlined),
             selectedIcon: Icon(Icons.queue_music),
@@ -175,10 +248,11 @@ class AppShell extends ConsumerWidget {
 
   String _titleForIndex(int index) {
     return switch (index) {
-      0 => 'Operations Queue',
-      1 => 'Library',
-      2 => 'Organize',
-      3 => 'Integrity',
+      0 => 'Home',
+      1 => 'Operations Queue',
+      2 => 'Library',
+      3 => 'Organize',
+      4 => 'Integrity',
       _ => 'MuseSync',
     };
   }

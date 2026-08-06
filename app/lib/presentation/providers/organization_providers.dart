@@ -7,6 +7,7 @@ import 'package:app/domain/services/rename_template_engine.dart';
 import 'package:app/presentation/core/failure_mapper.dart';
 import 'package:app/presentation/core/ui_message.dart';
 import 'package:app/presentation/providers/app_providers.dart';
+import 'package:app/presentation/providers/settings_providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Visual lifecycle for the Organize → Preview flow (presentation only).
@@ -90,7 +91,24 @@ final organizationUiProvider =
 /// Holds template + dry-run/apply state. Diff math stays in use cases.
 class OrganizationUiController extends Notifier<OrganizationUiState> {
   @override
-  OrganizationUiState build() => const OrganizationUiState();
+  OrganizationUiState build() {
+    // Seed defaults once from persisted settings without resetting edits.
+    ref.listen(settingsProvider, (previous, next) {
+      final settings = next.asData?.value;
+      if (settings == null) {
+        return;
+      }
+      final wasLoading = previous?.asData?.value == null;
+      if (!wasLoading) {
+        return;
+      }
+      state = state.copyWith(
+        fileNameTemplate: settings.defaultFileNameTemplate,
+        renameOnlyTemplate: settings.defaultRenameOnlyTemplate,
+      );
+    });
+    return const OrganizationUiState();
+  }
 
   void setFileNameTemplate(String value) {
     state = state.copyWith(

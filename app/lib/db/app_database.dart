@@ -139,6 +139,10 @@ class AppDatabase extends _$AppDatabase {
   /// Test/override constructor.
   AppDatabase.forTesting(super.executor);
 
+  /// Absolute path of the live SQLite file (backup / restore).
+  static String get databaseFilePath =>
+      p.join(Directory.systemTemp.path, 'musesync_phase1.sqlite');
+
   @override
   int get schemaVersion => 6;
 
@@ -173,9 +177,7 @@ class AppDatabase extends _$AppDatabase {
 /// Strict requirement: Drift (SQLite) must run in a Background Isolate.
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    final file = File(
-      p.join(Directory.systemTemp.path, 'musesync_phase1.sqlite'),
-    );
+    final file = File(AppDatabase.databaseFilePath);
 
     // Hosts SQLite work on a dedicated background isolate.
     return NativeDatabase.createInBackground(file);

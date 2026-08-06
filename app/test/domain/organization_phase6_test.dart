@@ -19,7 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:path/path.dart' as p;
 
-class _SilentLogger implements AppLogger {
+class _SilentLogger extends AppLoggerBase {
   @override
   void debug(String message, {Object? error, StackTrace? stackTrace}) {}
 

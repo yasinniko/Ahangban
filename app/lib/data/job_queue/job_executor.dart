@@ -3,6 +3,7 @@ import 'package:app/application/detect_duplicates_use_case.dart';
 import 'package:app/application/execute_undo_use_case.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
+import 'package:app/data/settings/job_concurrency_controller.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
@@ -21,6 +22,9 @@ typedef AudioProbeFn = String Function({required String path});
 ///
 /// CPU-heavy integrity / hash work is invoked here so it never runs on the UI
 /// isolate — callers enqueue jobs and process them via [processPending].
+///
+/// Concurrency is read live from [JobConcurrencyController] so Settings changes
+/// apply on the next processPending call without restarting the app.
 @injectable
 class JobExecutor {
   JobExecutor(
@@ -31,6 +35,7 @@ class JobExecutor {
     this._analyzeIntegrity,
     this._detectDuplicates,
     this._tagEditor,
+    this._concurrency,
   ) : _audioProbe = parseAudioProbe;
 
   /// Test constructor that injects a fake probe (avoids native Rust).
@@ -43,7 +48,8 @@ class JobExecutor {
     this._analyzeIntegrity,
     this._detectDuplicates,
     this._tagEditor,
-  });
+    JobConcurrencyController? concurrency,
+  }) : _concurrency = concurrency ?? JobConcurrencyController();
 
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
@@ -52,11 +58,14 @@ class JobExecutor {
   final AnalyzeAudioIntegrityUseCase? _analyzeIntegrity;
   final DetectDuplicatesUseCase? _detectDuplicates;
   final ITagEditorRepository? _tagEditor;
+  final JobConcurrencyController _concurrency;
   final AudioProbeFn _audioProbe;
   final Uuid _uuid = const Uuid();
 
-  /// Processes up to [limit] pending jobs in creation order.
-  AppTask<int> processPending({int limit = 32}) {
+  /// Processes up to [limit] pending jobs using current worker concurrency.
+  ///
+  /// [concurrency] overrides the live settings gate (useful in tests).
+  AppTask<int> processPending({int limit = 32, int? concurrency}) {
     return TaskEither(() async {
       try {
         final pendingResult = await _jobQueue
@@ -68,18 +77,34 @@ class JobExecutor {
           (jobs) => jobs,
         );
 
+        final workers =
+            (concurrency ?? _concurrency.parallelWorkers).clamp(1, 8);
+        _logger.debug(
+          'Processing ${pending.length} pending jobs '
+          '(workers=$workers)',
+        );
+
         var processed = 0;
-        for (final job in pending) {
-          final outcome = await execute(job).run();
-          outcome.match(
-            (failure) {
-              _logger.error(
-                'Job execution failed: ${job.id}',
-                error: failure,
-              );
-            },
-            (_) => processed++,
+        var index = 0;
+        while (index < pending.length) {
+          final chunk = pending.skip(index).take(workers).toList(growable: false);
+          index += chunk.length;
+
+          final outcomes = await Future.wait(
+            chunk.map((job) => execute(job).run()),
           );
+
+          for (var i = 0; i < outcomes.length; i++) {
+            outcomes[i].match(
+              (failure) {
+                _logger.error(
+                  'Job execution failed: ${chunk[i].id}',
+                  error: failure,
+                );
+              },
+              (_) => processed++,
+            );
+          }
         }
         return Right(processed);
       } catch (error) {

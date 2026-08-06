@@ -16,7 +16,7 @@ import 'package:app/presentation/providers/integrity_providers.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fpdart/fpdart.dart';
 
-class _SilentLogger implements AppLogger {
+class _SilentLogger extends AppLoggerBase {
   @override
   void debug(String message, {Object? error, StackTrace? stackTrace}) {}
 

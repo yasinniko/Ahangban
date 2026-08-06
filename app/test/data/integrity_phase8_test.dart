@@ -7,7 +7,7 @@ import 'package:app/domain/entities/duplicate_group.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-class _SilentLogger implements AppLogger {
+class _SilentLogger extends AppLoggerBase {
   @override
   void debug(String message, {Object? error, StackTrace? stackTrace}) {}
 
