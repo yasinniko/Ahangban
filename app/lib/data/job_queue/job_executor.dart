@@ -1,5 +1,7 @@
+import 'package:app/application/execute_undo_use_case.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
+import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
@@ -16,12 +18,14 @@ typedef AudioProbeFn = String Function({required String path});
 ///
 /// For [JobType.audioParse], invokes the Day-1 Rust `parseAudioProbe` bridge
 /// and upserts a library song foundation record.
+/// For [JobType.undo], restores paths/tags via [ExecuteUndoUseCase].
 @injectable
 class JobExecutor {
   JobExecutor(
     this._jobQueue,
     this._logger,
     this._library,
+    this._executeUndo,
   ) : _audioProbe = parseAudioProbe;
 
   /// Test constructor that injects a fake probe (avoids native Rust).
@@ -30,11 +34,13 @@ class JobExecutor {
     this._logger,
     this._audioProbe, {
     this._library,
+    this._executeUndo,
   });
 
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
   final IMusicLibraryRepository? _library;
+  final ExecuteUndoUseCase? _executeUndo;
   final AudioProbeFn _audioProbe;
   final Uuid _uuid = const Uuid();
 
@@ -100,9 +106,11 @@ class JobExecutor {
 
         if (job.type == JobType.audioParse) {
           await _executeAudioParse(job);
+        } else if (job.type == JobType.undo) {
+          await _executeUndoJob(job);
         } else {
           throw UnimplementedFailure(
-            'Job type ${job.type.name} is not executable in Phase 3',
+            'Job type ${job.type.name} is not executable yet',
           );
         }
 
@@ -119,6 +127,36 @@ class JobExecutor {
         return Left(failure);
       }
     });
+  }
+
+  Future<void> _executeUndoJob(Job job) async {
+    final executeUndo = _executeUndo;
+    if (executeUndo == null) {
+      throw const UnimplementedFailure('ExecuteUndoUseCase is not wired');
+    }
+    final payload = UndoPayload.tryFromJobPayload(job.payload);
+    if (payload == null) {
+      throw const ValidationFailure('undo job missing valid UndoPayload');
+    }
+
+    final stopwatch = Stopwatch()..start();
+    final result = await executeUndo(payload).run();
+    stopwatch.stop();
+    result.match(
+      (failure) => throw failure,
+      (_) {},
+    );
+
+    _logger.performance(
+      'Undo ${payload.operation.name} for ${payload.songId}',
+      duration: stopwatch.elapsed,
+    );
+
+    final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
+    progress.match(
+      (failure) => throw failure,
+      (_) {},
+    );
   }
 
   Future<void> _executeAudioParse(Job job) async {

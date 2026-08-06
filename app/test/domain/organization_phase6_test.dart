@@ -269,7 +269,7 @@ void main() {
       expect(applied.undoJobIds, hasLength(1));
       expect(queue.enqueued, hasLength(1));
       expect(queue.enqueued.first.type, JobType.undo);
-      expect(queue.enqueued.first.status, JobStatus.pending);
+      expect(queue.enqueued.first.status, JobStatus.paused);
 
       final undo = UndoPayload.tryFromJobPayload(queue.enqueued.first.payload);
       expect(undo, isNotNull);

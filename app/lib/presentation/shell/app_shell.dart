@@ -62,6 +62,11 @@ class AppShell extends ConsumerWidget {
                   selectedIcon: Icon(Icons.library_music),
                   label: Text('Library'),
                 ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.drive_file_rename_outline),
+                  selectedIcon: Icon(Icons.drive_file_rename_outline),
+                  label: Text('Organize'),
+                ),
               ],
             ),
             const VerticalDivider(width: 1),
@@ -105,6 +110,11 @@ class AppShell extends ConsumerWidget {
               selectedIcon: Icon(Icons.library_music),
               label: Text('Library'),
             ),
+            NavigationDrawerDestination(
+              icon: Icon(Icons.drive_file_rename_outline),
+              selectedIcon: Icon(Icons.drive_file_rename_outline),
+              label: Text('Organize'),
+            ),
           ],
         ),
         body: navigationShell,
@@ -138,6 +148,11 @@ class AppShell extends ConsumerWidget {
             selectedIcon: Icon(Icons.library_music),
             label: 'Library',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.drive_file_rename_outline),
+            selectedIcon: Icon(Icons.drive_file_rename_outline),
+            label: 'Organize',
+          ),
         ],
       ),
     );
@@ -147,6 +162,7 @@ class AppShell extends ConsumerWidget {
     return switch (index) {
       0 => 'Operations Queue',
       1 => 'Library',
+      2 => 'Organize',
       _ => 'MuseSync',
     };
   }

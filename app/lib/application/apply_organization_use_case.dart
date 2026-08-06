@@ -92,7 +92,8 @@ class ApplyOrganizationUseCase {
         final job = Job(
           id: _uuid.v4(),
           type: JobType.undo,
-          status: JobStatus.pending,
+          // Paused until the user explicitly triggers Undo in the Operations UI.
+          status: JobStatus.paused,
           createdAt: DateTime.now().toUtc(),
           payload: undo.toJobPayload(),
         );

@@ -1,5 +1,7 @@
 import 'package:app/core/errors/app_failure.dart';
+import 'package:app/data/job_queue/job_executor.dart';
 import 'package:app/di/service_locator.dart';
+import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
@@ -14,6 +16,10 @@ final jobQueueRepositoryProvider = Provider<IJobQueueRepository>(
 
 final musicLibraryRepositoryProvider = Provider<IMusicLibraryRepository>(
   (ref) => getIt<IMusicLibraryRepository>(),
+);
+
+final jobExecutorProvider = Provider<JobExecutor>(
+  (ref) => getIt<JobExecutor>(),
 );
 
 /// Live job list from Drift (background isolate), filtered in presentation.
@@ -51,6 +57,58 @@ class JobActionsController extends Notifier<void> {
   Future<void> pause(String jobId) => _run(_repo.pause(jobId));
   Future<void> resume(String jobId) => _run(_repo.resume(jobId));
   Future<void> cancel(String jobId) => _run(_repo.cancel(jobId));
+
+  /// Dispatches / executes an [UndoPayload] job from the Operations Queue.
+  Future<void> runUndo(Job job) async {
+    final payload = UndoPayload.tryFromJobPayload(job.payload);
+    if (job.type != JobType.undo || payload == null) {
+      _messages.show('This job has no undo snapshot.', isError: true);
+      return;
+    }
+
+    Job runnable = job;
+    if (job.status == JobStatus.paused) {
+      final resumed = await _repo.resume(job.id).run();
+      final failure = resumed.fold<AppFailure?>((f) => f, (_) => null);
+      if (failure != null) {
+        _messages.show(FailureMapper.toUserMessage(failure), isError: true);
+        return;
+      }
+      runnable = resumed.getOrElse((l) => throw StateError(l.message));
+    }
+
+    if (runnable.status != JobStatus.pending &&
+        runnable.status != JobStatus.running) {
+      final fresh = Job(
+        id: '${job.id}-replay',
+        type: JobType.undo,
+        status: JobStatus.pending,
+        createdAt: DateTime.now().toUtc(),
+        payload: payload.toJobPayload(),
+      );
+      final enqueued = await _repo.enqueue(fresh).run();
+      final enqueueFailure = enqueued.fold<AppFailure?>((f) => f, (_) => null);
+      if (enqueueFailure != null) {
+        _messages.show(
+          FailureMapper.toUserMessage(enqueueFailure),
+          isError: true,
+        );
+        return;
+      }
+      runnable = enqueued.getOrElse((l) => throw StateError(l.message));
+    }
+
+    final executed = await ref.read(jobExecutorProvider).execute(runnable).run();
+    executed.match(
+      (failure) => _messages.show(
+        FailureMapper.toUserMessage(failure),
+        isError: true,
+      ),
+      (_) => _messages.show(
+        'Undo completed for ${payload.songId.substring(0, 8)}…',
+      ),
+    );
+  }
 
   Future<void> _run(AppTask<Job> task) async {
     final result = await task.run();

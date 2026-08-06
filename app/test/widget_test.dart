@@ -30,6 +30,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Jobs'), findsWidgets);
+    expect(find.text('Organize'), findsWidgets);
     expect(find.textContaining('No jobs yet'), findsOneWidget);
   });
 }

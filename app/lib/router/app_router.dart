@@ -1,5 +1,7 @@
 import 'package:app/presentation/features/jobs/job_queue_page.dart';
 import 'package:app/presentation/features/library/library_page.dart';
+import 'package:app/presentation/features/organize/smart_preview_page.dart';
+import 'package:app/presentation/features/organize/template_builder_page.dart';
 import 'package:app/presentation/shell/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +34,22 @@ final GoRouter appRouter = GoRouter(
               path: '/library',
               name: 'library',
               builder: (context, state) => const LibraryPage(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/organize',
+              name: 'organize',
+              builder: (context, state) => const TemplateBuilderPage(),
+              routes: [
+                GoRoute(
+                  path: 'preview',
+                  name: 'organize-preview',
+                  builder: (context, state) => const SmartPreviewPage(),
+                ),
+              ],
             ),
           ],
         ),

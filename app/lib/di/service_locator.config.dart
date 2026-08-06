@@ -14,6 +14,7 @@ import 'package:injectable/injectable.dart' as _i526;
 
 import '../application/apply_organization_use_case.dart' as _i620;
 import '../application/enrich_metadata_use_case.dart' as _i993;
+import '../application/execute_undo_use_case.dart' as _i280;
 import '../application/preview_organization_use_case.dart' as _i331;
 import '../application/scan_and_enqueue_use_case.dart' as _i970;
 import '../bootstrap/bootstrap.dart' as _i944;
@@ -61,6 +62,9 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i732.ProviderResponseCacheStore>(
       () => _i732.ProviderResponseCacheStore(gh<_i951.AppDatabase>()),
     );
+    gh.factory<_i280.ExecuteUndoUseCase>(
+      () => _i280.ExecuteUndoUseCase(gh<_i842.ITagEditorRepository>()),
+    );
     gh.lazySingleton<_i1032.ProviderHttpClient>(
       () => _i1032.ProviderHttpClient(
         gh<_i732.ProviderResponseCacheStore>(),
@@ -92,13 +96,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i854.IJobQueueRepository>(),
       ),
     );
-    gh.factory<_i365.JobExecutor>(
-      () => _i365.JobExecutor(
-        gh<_i854.IJobQueueRepository>(),
-        gh<_i412.AppLogger>(),
-        gh<_i294.IMusicLibraryRepository>(),
-      ),
-    );
     gh.lazySingleton<_i513.IMetadataProviderPlugin>(
       () => _i16.MusicBrainzPlugin(
         gh<_i1032.ProviderHttpClient>(),
@@ -119,6 +116,14 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i185.ProviderSecrets>(),
       ),
       instanceName: 'acoustid',
+    );
+    gh.factory<_i365.JobExecutor>(
+      () => _i365.JobExecutor(
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+        gh<_i294.IMusicLibraryRepository>(),
+        gh<_i280.ExecuteUndoUseCase>(),
+      ),
     );
     gh.lazySingleton<_i405.MetadataPluginRegistry>(
       () => _i405.MetadataPluginRegistry(
