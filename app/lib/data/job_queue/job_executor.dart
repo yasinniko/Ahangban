@@ -1,30 +1,42 @@
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
 import 'package:app/domain/entities/job.dart';
+import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
+import 'package:app/domain/repositories/i_music_library_repository.dart';
 import 'package:app/src/rust/api/audio_parser.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 
 typedef AudioProbeFn = String Function({required String path});
 
 /// Executes pending jobs from the persistent queue.
 ///
-/// For [JobType.audioParse], invokes the Day-1 Rust `parseAudioProbe` bridge.
+/// For [JobType.audioParse], invokes the Day-1 Rust `parseAudioProbe` bridge
+/// and upserts a library song foundation record.
 @injectable
 class JobExecutor {
-  JobExecutor(this._jobQueue, this._logger) : _audioProbe = parseAudioProbe;
+  JobExecutor(
+    this._jobQueue,
+    this._logger,
+    this._library,
+  ) : _audioProbe = parseAudioProbe;
 
   /// Test constructor that injects a fake probe (avoids native Rust).
   JobExecutor.forTesting(
     this._jobQueue,
     this._logger,
-    this._audioProbe,
-  );
+    this._audioProbe, {
+    this._library,
+  });
 
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
+  final IMusicLibraryRepository? _library;
   final AudioProbeFn _audioProbe;
+  final Uuid _uuid = const Uuid();
 
   /// Processes up to [limit] pending jobs in creation order.
   AppTask<int> processPending({int limit = 32}) {
@@ -125,6 +137,27 @@ class JobExecutor {
       'Rust parseAudioProbe for $filePath -> $probe',
       duration: stopwatch.elapsed,
     );
+
+    final library = _library;
+    if (library != null) {
+      final existing = await library.findSongByFilePath(filePath).run();
+      final existingSong = existing.match(
+        (failure) => throw failure,
+        (song) => song,
+      );
+
+      final song = Song(
+        id: existingSong?.id ?? _uuid.v4(),
+        filePath: filePath,
+        title: existingSong?.title ?? p.basenameWithoutExtension(filePath),
+        lastScannedAt: DateTime.now().toUtc(),
+      );
+      final upserted = await library.upsertSong(song).run();
+      upserted.match(
+        (failure) => throw failure,
+        (_) {},
+      );
+    }
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
     progress.match(

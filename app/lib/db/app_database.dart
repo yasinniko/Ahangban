@@ -32,7 +32,26 @@ class JobRecords extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [AppMetas, JobRecords])
+/// Local library songs (foundation for Phase 4 virtualized UI).
+class SongRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get filePath => text().unique()();
+  TextColumn get title => text()();
+  TextColumn get albumId => text().nullable()();
+  TextColumn get artistId => text().nullable()();
+  IntColumn get trackNumber => integer().nullable()();
+  IntColumn get discNumber => integer().nullable()();
+  IntColumn get durationMs => integer().nullable()();
+  IntColumn get year => integer().nullable()();
+  TextColumn get genre => text().nullable()();
+  TextColumn get acousticFingerprintId => text().nullable()();
+  DateTimeColumn get lastScannedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [AppMetas, JobRecords, SongRecords])
 @lazySingleton
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -41,7 +60,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -51,6 +70,9 @@ class AppDatabase extends _$AppDatabase {
         onUpgrade: (Migrator m, int from, int to) async {
           if (from < 2) {
             await m.createTable(jobRecords);
+          }
+          if (from < 3) {
+            await m.createTable(songRecords);
           }
         },
       );

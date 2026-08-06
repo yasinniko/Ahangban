@@ -11,6 +11,9 @@ abstract class IMusicLibraryRepository {
   AppTask<Song?> findSongByFilePath(String filePath);
   AppTask<List<Song>> listSongs({int limit = 100, int offset = 0});
 
+  /// Live song list updates for UI (bounded for memory safety).
+  Stream<List<Song>> watchSongs({int limit = 500});
+
   AppTask<Album> upsertAlbum(Album album);
   AppTask<Album> getAlbumById(String id);
   AppTask<List<Album>> listAlbums({int limit = 100, int offset = 0});

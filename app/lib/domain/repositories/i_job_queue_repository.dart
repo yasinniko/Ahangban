@@ -15,6 +15,9 @@ abstract class IJobQueueRepository {
     int offset = 0,
   });
 
+  /// Live updates from persistence (Drift stream / background isolate).
+  Stream<List<Job>> watchJobs({JobStatus? status});
+
   AppTask<Job> pause(String jobId);
 
   AppTask<Job> resume(String jobId);

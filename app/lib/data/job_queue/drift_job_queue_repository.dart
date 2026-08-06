@@ -68,6 +68,18 @@ class DriftJobQueueRepository implements IJobQueueRepository {
   }
 
   @override
+  Stream<List<Job>> watchJobs({JobStatus? status}) {
+    final query = _db.select(_db.jobRecords)
+      ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]);
+    if (status != null) {
+      query.where((t) => t.status.equals(status.name));
+    }
+    return query.watch().map(
+          (rows) => rows.map(_mapper.toDomain).toList(growable: false),
+        );
+  }
+
+  @override
   AppTask<Job> pause(String jobId) {
     return _transition(
       jobId: jobId,

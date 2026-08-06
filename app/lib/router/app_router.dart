@@ -1,22 +1,41 @@
+import 'package:app/presentation/features/jobs/job_queue_page.dart';
+import 'package:app/presentation/features/library/library_page.dart';
+import 'package:app/presentation/shell/app_shell.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// GoRouter configuration for Phase 1.
-///
-/// No UI screens are built in this phase. The router is wired only so
-/// navigation infrastructure is compile-ready for Phase 4.
+final GlobalKey<NavigatorState> _rootNavigatorKey =
+    GlobalKey<NavigatorState>(debugLabel: 'root');
+
+/// Application router with adaptive shell branches.
 final GoRouter appRouter = GoRouter(
-  initialLocation: '/',
-  routes: <RouteBase>[
-    GoRoute(
-      path: '/',
-      builder: (BuildContext context, GoRouterState state) {
-        return const Scaffold(
-          body: Center(
-            child: Text('MuseSync Phase 1 Foundation'),
-          ),
-        );
+  navigatorKey: _rootNavigatorKey,
+  initialLocation: '/jobs',
+  routes: [
+    StatefulShellRoute.indexedStack(
+      builder: (context, state, navigationShell) {
+        return AppShell(navigationShell: navigationShell);
       },
+      branches: [
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/jobs',
+              name: 'jobs',
+              builder: (context, state) => const JobQueuePage(),
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/library',
+              name: 'library',
+              builder: (context, state) => const LibraryPage(),
+            ),
+          ],
+        ),
+      ],
     ),
   ],
 );

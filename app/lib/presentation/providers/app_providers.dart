@@ -1,0 +1,183 @@
+import 'package:app/core/errors/app_failure.dart';
+import 'package:app/di/service_locator.dart';
+import 'package:app/domain/entities/job.dart';
+import 'package:app/domain/entities/song.dart';
+import 'package:app/domain/repositories/i_job_queue_repository.dart';
+import 'package:app/domain/repositories/i_music_library_repository.dart';
+import 'package:app/presentation/core/failure_mapper.dart';
+import 'package:app/presentation/core/ui_message.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+final jobQueueRepositoryProvider = Provider<IJobQueueRepository>(
+  (ref) => getIt<IJobQueueRepository>(),
+);
+
+final musicLibraryRepositoryProvider = Provider<IMusicLibraryRepository>(
+  (ref) => getIt<IMusicLibraryRepository>(),
+);
+
+/// Live job list from Drift (background isolate), filtered in presentation.
+final jobsStreamProvider = StreamProvider<List<Job>>((ref) {
+  return ref.watch(jobQueueRepositoryProvider).watchJobs();
+});
+
+final jobsByStatusProvider =
+    Provider.family<AsyncValue<List<Job>>, JobStatus?>((ref, status) {
+  final asyncJobs = ref.watch(jobsStreamProvider);
+  return asyncJobs.whenData((jobs) {
+    if (status == null) {
+      return jobs;
+    }
+    return jobs.where((job) => job.status == status).toList(growable: false);
+  });
+});
+
+/// Live library songs (bounded watch; UI still virtualizes).
+final songsStreamProvider = StreamProvider<List<Song>>((ref) {
+  return ref.watch(musicLibraryRepositoryProvider).watchSongs();
+});
+
+final jobActionsProvider =
+    NotifierProvider<JobActionsController, void>(JobActionsController.new);
+
+/// Presentation controller for job queue mutations (no widget business logic).
+class JobActionsController extends Notifier<void> {
+  @override
+  void build() {}
+
+  IJobQueueRepository get _repo => ref.read(jobQueueRepositoryProvider);
+  UiMessageController get _messages => ref.read(uiMessageProvider.notifier);
+
+  Future<void> pause(String jobId) => _run(_repo.pause(jobId));
+  Future<void> resume(String jobId) => _run(_repo.resume(jobId));
+  Future<void> cancel(String jobId) => _run(_repo.cancel(jobId));
+
+  Future<void> _run(AppTask<Job> task) async {
+    final result = await task.run();
+    result.match(
+      (failure) => _messages.show(
+        FailureMapper.toUserMessage(failure),
+        isError: true,
+      ),
+      (job) => _messages.show(
+        'Job ${job.id.substring(0, 8)}… is now ${job.status.name}',
+      ),
+    );
+  }
+}
+
+final libraryPagingProvider =
+    NotifierProvider<LibraryPagingController, LibraryPageState>(
+  LibraryPagingController.new,
+);
+
+class LibraryPageState {
+  const LibraryPageState({
+    this.songs = const [],
+    this.isLoading = false,
+    this.hasMore = true,
+    this.errorMessage,
+  });
+
+  final List<Song> songs;
+  final bool isLoading;
+  final bool hasMore;
+  final String? errorMessage;
+
+  LibraryPageState copyWith({
+    List<Song>? songs,
+    bool? isLoading,
+    bool? hasMore,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return LibraryPageState(
+      songs: songs ?? this.songs,
+      isLoading: isLoading ?? this.isLoading,
+      hasMore: hasMore ?? this.hasMore,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+}
+
+/// Lazy page loader for large libraries (page size keeps memory bounded).
+class LibraryPagingController extends Notifier<LibraryPageState> {
+  static const pageSize = 80;
+
+  @override
+  LibraryPageState build() {
+    // Seed from stream when available; paging remains for incremental loads.
+    ref.listen(songsStreamProvider, (previous, next) {
+      next.whenData((songs) {
+        if (state.songs.isEmpty && songs.isNotEmpty) {
+          state = state.copyWith(
+            songs: songs,
+            hasMore: songs.length >= pageSize,
+            clearError: true,
+          );
+        }
+      });
+    });
+    return const LibraryPageState();
+  }
+
+  Future<void> loadInitial() async {
+    if (state.isLoading) {
+      return;
+    }
+    state = state.copyWith(isLoading: true, clearError: true);
+    final result = await ref
+        .read(musicLibraryRepositoryProvider)
+        .listSongs(limit: pageSize, offset: 0)
+        .run();
+    result.match(
+      (failure) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: FailureMapper.toUserMessage(failure),
+        );
+        ref.read(uiMessageProvider.notifier).show(
+              FailureMapper.toUserMessage(failure),
+              isError: true,
+            );
+      },
+      (songs) {
+        state = state.copyWith(
+          songs: songs,
+          isLoading: false,
+          hasMore: songs.length >= pageSize,
+        );
+      },
+    );
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoading || !state.hasMore) {
+      return;
+    }
+    state = state.copyWith(isLoading: true, clearError: true);
+    final result = await ref
+        .read(musicLibraryRepositoryProvider)
+        .listSongs(limit: pageSize, offset: state.songs.length)
+        .run();
+    result.match(
+      (failure) {
+        state = state.copyWith(
+          isLoading: false,
+          errorMessage: FailureMapper.toUserMessage(failure),
+        );
+        ref.read(uiMessageProvider.notifier).show(
+              FailureMapper.toUserMessage(failure),
+              isError: true,
+            );
+      },
+      (page) {
+        state = state.copyWith(
+          songs: [...state.songs, ...page],
+          isLoading: false,
+          hasMore: page.length >= pageSize,
+        );
+      },
+    );
+  }
+}

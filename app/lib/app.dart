@@ -1,7 +1,8 @@
+import 'package:app/presentation/theme/app_theme.dart';
+import 'package:app/router/app_router.dart';
+import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
-import 'router/app_router.dart';
 
 /// Root application widget.
 ///
@@ -11,14 +12,25 @@ class MuseSyncApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return MaterialApp.router(
-      title: 'MuseSync',
-      debugShowCheckedModeBanner: false,
-      routerConfig: appRouter,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
-        useMaterial3: true,
-      ),
+    final themeMode = ref.watch(themeModeProvider);
+
+    return DynamicColorBuilder(
+      builder: (lightDynamic, darkDynamic) {
+        return MaterialApp.router(
+          title: 'MuseSync',
+          debugShowCheckedModeBanner: false,
+          routerConfig: appRouter,
+          themeMode: themeMode,
+          theme: buildMuseSyncTheme(
+            brightness: Brightness.light,
+            dynamicScheme: lightDynamic,
+          ),
+          darkTheme: buildMuseSyncTheme(
+            brightness: Brightness.dark,
+            dynamicScheme: darkDynamic,
+          ),
+        );
+      },
     );
   }
 }

@@ -866,16 +866,759 @@ class JobRecordsCompanion extends UpdateCompanion<JobRecord> {
   }
 }
 
+class $SongRecordsTable extends SongRecords
+    with TableInfo<$SongRecordsTable, SongRecord> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SongRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _filePathMeta = const VerificationMeta(
+    'filePath',
+  );
+  @override
+  late final GeneratedColumn<String> filePath = GeneratedColumn<String>(
+    'file_path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _albumIdMeta = const VerificationMeta(
+    'albumId',
+  );
+  @override
+  late final GeneratedColumn<String> albumId = GeneratedColumn<String>(
+    'album_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _artistIdMeta = const VerificationMeta(
+    'artistId',
+  );
+  @override
+  late final GeneratedColumn<String> artistId = GeneratedColumn<String>(
+    'artist_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _trackNumberMeta = const VerificationMeta(
+    'trackNumber',
+  );
+  @override
+  late final GeneratedColumn<int> trackNumber = GeneratedColumn<int>(
+    'track_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _discNumberMeta = const VerificationMeta(
+    'discNumber',
+  );
+  @override
+  late final GeneratedColumn<int> discNumber = GeneratedColumn<int>(
+    'disc_number',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _durationMsMeta = const VerificationMeta(
+    'durationMs',
+  );
+  @override
+  late final GeneratedColumn<int> durationMs = GeneratedColumn<int>(
+    'duration_ms',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _yearMeta = const VerificationMeta('year');
+  @override
+  late final GeneratedColumn<int> year = GeneratedColumn<int>(
+    'year',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _genreMeta = const VerificationMeta('genre');
+  @override
+  late final GeneratedColumn<String> genre = GeneratedColumn<String>(
+    'genre',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _acousticFingerprintIdMeta =
+      const VerificationMeta('acousticFingerprintId');
+  @override
+  late final GeneratedColumn<String> acousticFingerprintId =
+      GeneratedColumn<String>(
+        'acoustic_fingerprint_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _lastScannedAtMeta = const VerificationMeta(
+    'lastScannedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastScannedAt =
+      GeneratedColumn<DateTime>(
+        'last_scanned_at',
+        aliasedName,
+        true,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    filePath,
+    title,
+    albumId,
+    artistId,
+    trackNumber,
+    discNumber,
+    durationMs,
+    year,
+    genre,
+    acousticFingerprintId,
+    lastScannedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'song_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SongRecord> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('file_path')) {
+      context.handle(
+        _filePathMeta,
+        filePath.isAcceptableOrUnknown(data['file_path']!, _filePathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_filePathMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('album_id')) {
+      context.handle(
+        _albumIdMeta,
+        albumId.isAcceptableOrUnknown(data['album_id']!, _albumIdMeta),
+      );
+    }
+    if (data.containsKey('artist_id')) {
+      context.handle(
+        _artistIdMeta,
+        artistId.isAcceptableOrUnknown(data['artist_id']!, _artistIdMeta),
+      );
+    }
+    if (data.containsKey('track_number')) {
+      context.handle(
+        _trackNumberMeta,
+        trackNumber.isAcceptableOrUnknown(
+          data['track_number']!,
+          _trackNumberMeta,
+        ),
+      );
+    }
+    if (data.containsKey('disc_number')) {
+      context.handle(
+        _discNumberMeta,
+        discNumber.isAcceptableOrUnknown(data['disc_number']!, _discNumberMeta),
+      );
+    }
+    if (data.containsKey('duration_ms')) {
+      context.handle(
+        _durationMsMeta,
+        durationMs.isAcceptableOrUnknown(data['duration_ms']!, _durationMsMeta),
+      );
+    }
+    if (data.containsKey('year')) {
+      context.handle(
+        _yearMeta,
+        year.isAcceptableOrUnknown(data['year']!, _yearMeta),
+      );
+    }
+    if (data.containsKey('genre')) {
+      context.handle(
+        _genreMeta,
+        genre.isAcceptableOrUnknown(data['genre']!, _genreMeta),
+      );
+    }
+    if (data.containsKey('acoustic_fingerprint_id')) {
+      context.handle(
+        _acousticFingerprintIdMeta,
+        acousticFingerprintId.isAcceptableOrUnknown(
+          data['acoustic_fingerprint_id']!,
+          _acousticFingerprintIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('last_scanned_at')) {
+      context.handle(
+        _lastScannedAtMeta,
+        lastScannedAt.isAcceptableOrUnknown(
+          data['last_scanned_at']!,
+          _lastScannedAtMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SongRecord map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SongRecord(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      filePath: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_path'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      albumId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_id'],
+      ),
+      artistId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}artist_id'],
+      ),
+      trackNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}track_number'],
+      ),
+      discNumber: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}disc_number'],
+      ),
+      durationMs: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}duration_ms'],
+      ),
+      year: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}year'],
+      ),
+      genre: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}genre'],
+      ),
+      acousticFingerprintId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}acoustic_fingerprint_id'],
+      ),
+      lastScannedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_scanned_at'],
+      ),
+    );
+  }
+
+  @override
+  $SongRecordsTable createAlias(String alias) {
+    return $SongRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class SongRecord extends DataClass implements Insertable<SongRecord> {
+  final String id;
+  final String filePath;
+  final String title;
+  final String? albumId;
+  final String? artistId;
+  final int? trackNumber;
+  final int? discNumber;
+  final int? durationMs;
+  final int? year;
+  final String? genre;
+  final String? acousticFingerprintId;
+  final DateTime? lastScannedAt;
+  const SongRecord({
+    required this.id,
+    required this.filePath,
+    required this.title,
+    this.albumId,
+    this.artistId,
+    this.trackNumber,
+    this.discNumber,
+    this.durationMs,
+    this.year,
+    this.genre,
+    this.acousticFingerprintId,
+    this.lastScannedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['file_path'] = Variable<String>(filePath);
+    map['title'] = Variable<String>(title);
+    if (!nullToAbsent || albumId != null) {
+      map['album_id'] = Variable<String>(albumId);
+    }
+    if (!nullToAbsent || artistId != null) {
+      map['artist_id'] = Variable<String>(artistId);
+    }
+    if (!nullToAbsent || trackNumber != null) {
+      map['track_number'] = Variable<int>(trackNumber);
+    }
+    if (!nullToAbsent || discNumber != null) {
+      map['disc_number'] = Variable<int>(discNumber);
+    }
+    if (!nullToAbsent || durationMs != null) {
+      map['duration_ms'] = Variable<int>(durationMs);
+    }
+    if (!nullToAbsent || year != null) {
+      map['year'] = Variable<int>(year);
+    }
+    if (!nullToAbsent || genre != null) {
+      map['genre'] = Variable<String>(genre);
+    }
+    if (!nullToAbsent || acousticFingerprintId != null) {
+      map['acoustic_fingerprint_id'] = Variable<String>(acousticFingerprintId);
+    }
+    if (!nullToAbsent || lastScannedAt != null) {
+      map['last_scanned_at'] = Variable<DateTime>(lastScannedAt);
+    }
+    return map;
+  }
+
+  SongRecordsCompanion toCompanion(bool nullToAbsent) {
+    return SongRecordsCompanion(
+      id: Value(id),
+      filePath: Value(filePath),
+      title: Value(title),
+      albumId: albumId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(albumId),
+      artistId: artistId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(artistId),
+      trackNumber: trackNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trackNumber),
+      discNumber: discNumber == null && nullToAbsent
+          ? const Value.absent()
+          : Value(discNumber),
+      durationMs: durationMs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(durationMs),
+      year: year == null && nullToAbsent ? const Value.absent() : Value(year),
+      genre: genre == null && nullToAbsent
+          ? const Value.absent()
+          : Value(genre),
+      acousticFingerprintId: acousticFingerprintId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(acousticFingerprintId),
+      lastScannedAt: lastScannedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastScannedAt),
+    );
+  }
+
+  factory SongRecord.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SongRecord(
+      id: serializer.fromJson<String>(json['id']),
+      filePath: serializer.fromJson<String>(json['filePath']),
+      title: serializer.fromJson<String>(json['title']),
+      albumId: serializer.fromJson<String?>(json['albumId']),
+      artistId: serializer.fromJson<String?>(json['artistId']),
+      trackNumber: serializer.fromJson<int?>(json['trackNumber']),
+      discNumber: serializer.fromJson<int?>(json['discNumber']),
+      durationMs: serializer.fromJson<int?>(json['durationMs']),
+      year: serializer.fromJson<int?>(json['year']),
+      genre: serializer.fromJson<String?>(json['genre']),
+      acousticFingerprintId: serializer.fromJson<String?>(
+        json['acousticFingerprintId'],
+      ),
+      lastScannedAt: serializer.fromJson<DateTime?>(json['lastScannedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'filePath': serializer.toJson<String>(filePath),
+      'title': serializer.toJson<String>(title),
+      'albumId': serializer.toJson<String?>(albumId),
+      'artistId': serializer.toJson<String?>(artistId),
+      'trackNumber': serializer.toJson<int?>(trackNumber),
+      'discNumber': serializer.toJson<int?>(discNumber),
+      'durationMs': serializer.toJson<int?>(durationMs),
+      'year': serializer.toJson<int?>(year),
+      'genre': serializer.toJson<String?>(genre),
+      'acousticFingerprintId': serializer.toJson<String?>(
+        acousticFingerprintId,
+      ),
+      'lastScannedAt': serializer.toJson<DateTime?>(lastScannedAt),
+    };
+  }
+
+  SongRecord copyWith({
+    String? id,
+    String? filePath,
+    String? title,
+    Value<String?> albumId = const Value.absent(),
+    Value<String?> artistId = const Value.absent(),
+    Value<int?> trackNumber = const Value.absent(),
+    Value<int?> discNumber = const Value.absent(),
+    Value<int?> durationMs = const Value.absent(),
+    Value<int?> year = const Value.absent(),
+    Value<String?> genre = const Value.absent(),
+    Value<String?> acousticFingerprintId = const Value.absent(),
+    Value<DateTime?> lastScannedAt = const Value.absent(),
+  }) => SongRecord(
+    id: id ?? this.id,
+    filePath: filePath ?? this.filePath,
+    title: title ?? this.title,
+    albumId: albumId.present ? albumId.value : this.albumId,
+    artistId: artistId.present ? artistId.value : this.artistId,
+    trackNumber: trackNumber.present ? trackNumber.value : this.trackNumber,
+    discNumber: discNumber.present ? discNumber.value : this.discNumber,
+    durationMs: durationMs.present ? durationMs.value : this.durationMs,
+    year: year.present ? year.value : this.year,
+    genre: genre.present ? genre.value : this.genre,
+    acousticFingerprintId: acousticFingerprintId.present
+        ? acousticFingerprintId.value
+        : this.acousticFingerprintId,
+    lastScannedAt: lastScannedAt.present
+        ? lastScannedAt.value
+        : this.lastScannedAt,
+  );
+  SongRecord copyWithCompanion(SongRecordsCompanion data) {
+    return SongRecord(
+      id: data.id.present ? data.id.value : this.id,
+      filePath: data.filePath.present ? data.filePath.value : this.filePath,
+      title: data.title.present ? data.title.value : this.title,
+      albumId: data.albumId.present ? data.albumId.value : this.albumId,
+      artistId: data.artistId.present ? data.artistId.value : this.artistId,
+      trackNumber: data.trackNumber.present
+          ? data.trackNumber.value
+          : this.trackNumber,
+      discNumber: data.discNumber.present
+          ? data.discNumber.value
+          : this.discNumber,
+      durationMs: data.durationMs.present
+          ? data.durationMs.value
+          : this.durationMs,
+      year: data.year.present ? data.year.value : this.year,
+      genre: data.genre.present ? data.genre.value : this.genre,
+      acousticFingerprintId: data.acousticFingerprintId.present
+          ? data.acousticFingerprintId.value
+          : this.acousticFingerprintId,
+      lastScannedAt: data.lastScannedAt.present
+          ? data.lastScannedAt.value
+          : this.lastScannedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SongRecord(')
+          ..write('id: $id, ')
+          ..write('filePath: $filePath, ')
+          ..write('title: $title, ')
+          ..write('albumId: $albumId, ')
+          ..write('artistId: $artistId, ')
+          ..write('trackNumber: $trackNumber, ')
+          ..write('discNumber: $discNumber, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('year: $year, ')
+          ..write('genre: $genre, ')
+          ..write('acousticFingerprintId: $acousticFingerprintId, ')
+          ..write('lastScannedAt: $lastScannedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    filePath,
+    title,
+    albumId,
+    artistId,
+    trackNumber,
+    discNumber,
+    durationMs,
+    year,
+    genre,
+    acousticFingerprintId,
+    lastScannedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SongRecord &&
+          other.id == this.id &&
+          other.filePath == this.filePath &&
+          other.title == this.title &&
+          other.albumId == this.albumId &&
+          other.artistId == this.artistId &&
+          other.trackNumber == this.trackNumber &&
+          other.discNumber == this.discNumber &&
+          other.durationMs == this.durationMs &&
+          other.year == this.year &&
+          other.genre == this.genre &&
+          other.acousticFingerprintId == this.acousticFingerprintId &&
+          other.lastScannedAt == this.lastScannedAt);
+}
+
+class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
+  final Value<String> id;
+  final Value<String> filePath;
+  final Value<String> title;
+  final Value<String?> albumId;
+  final Value<String?> artistId;
+  final Value<int?> trackNumber;
+  final Value<int?> discNumber;
+  final Value<int?> durationMs;
+  final Value<int?> year;
+  final Value<String?> genre;
+  final Value<String?> acousticFingerprintId;
+  final Value<DateTime?> lastScannedAt;
+  final Value<int> rowid;
+  const SongRecordsCompanion({
+    this.id = const Value.absent(),
+    this.filePath = const Value.absent(),
+    this.title = const Value.absent(),
+    this.albumId = const Value.absent(),
+    this.artistId = const Value.absent(),
+    this.trackNumber = const Value.absent(),
+    this.discNumber = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.year = const Value.absent(),
+    this.genre = const Value.absent(),
+    this.acousticFingerprintId = const Value.absent(),
+    this.lastScannedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SongRecordsCompanion.insert({
+    required String id,
+    required String filePath,
+    required String title,
+    this.albumId = const Value.absent(),
+    this.artistId = const Value.absent(),
+    this.trackNumber = const Value.absent(),
+    this.discNumber = const Value.absent(),
+    this.durationMs = const Value.absent(),
+    this.year = const Value.absent(),
+    this.genre = const Value.absent(),
+    this.acousticFingerprintId = const Value.absent(),
+    this.lastScannedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       filePath = Value(filePath),
+       title = Value(title);
+  static Insertable<SongRecord> custom({
+    Expression<String>? id,
+    Expression<String>? filePath,
+    Expression<String>? title,
+    Expression<String>? albumId,
+    Expression<String>? artistId,
+    Expression<int>? trackNumber,
+    Expression<int>? discNumber,
+    Expression<int>? durationMs,
+    Expression<int>? year,
+    Expression<String>? genre,
+    Expression<String>? acousticFingerprintId,
+    Expression<DateTime>? lastScannedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (filePath != null) 'file_path': filePath,
+      if (title != null) 'title': title,
+      if (albumId != null) 'album_id': albumId,
+      if (artistId != null) 'artist_id': artistId,
+      if (trackNumber != null) 'track_number': trackNumber,
+      if (discNumber != null) 'disc_number': discNumber,
+      if (durationMs != null) 'duration_ms': durationMs,
+      if (year != null) 'year': year,
+      if (genre != null) 'genre': genre,
+      if (acousticFingerprintId != null)
+        'acoustic_fingerprint_id': acousticFingerprintId,
+      if (lastScannedAt != null) 'last_scanned_at': lastScannedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SongRecordsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? filePath,
+    Value<String>? title,
+    Value<String?>? albumId,
+    Value<String?>? artistId,
+    Value<int?>? trackNumber,
+    Value<int?>? discNumber,
+    Value<int?>? durationMs,
+    Value<int?>? year,
+    Value<String?>? genre,
+    Value<String?>? acousticFingerprintId,
+    Value<DateTime?>? lastScannedAt,
+    Value<int>? rowid,
+  }) {
+    return SongRecordsCompanion(
+      id: id ?? this.id,
+      filePath: filePath ?? this.filePath,
+      title: title ?? this.title,
+      albumId: albumId ?? this.albumId,
+      artistId: artistId ?? this.artistId,
+      trackNumber: trackNumber ?? this.trackNumber,
+      discNumber: discNumber ?? this.discNumber,
+      durationMs: durationMs ?? this.durationMs,
+      year: year ?? this.year,
+      genre: genre ?? this.genre,
+      acousticFingerprintId:
+          acousticFingerprintId ?? this.acousticFingerprintId,
+      lastScannedAt: lastScannedAt ?? this.lastScannedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (filePath.present) {
+      map['file_path'] = Variable<String>(filePath.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (albumId.present) {
+      map['album_id'] = Variable<String>(albumId.value);
+    }
+    if (artistId.present) {
+      map['artist_id'] = Variable<String>(artistId.value);
+    }
+    if (trackNumber.present) {
+      map['track_number'] = Variable<int>(trackNumber.value);
+    }
+    if (discNumber.present) {
+      map['disc_number'] = Variable<int>(discNumber.value);
+    }
+    if (durationMs.present) {
+      map['duration_ms'] = Variable<int>(durationMs.value);
+    }
+    if (year.present) {
+      map['year'] = Variable<int>(year.value);
+    }
+    if (genre.present) {
+      map['genre'] = Variable<String>(genre.value);
+    }
+    if (acousticFingerprintId.present) {
+      map['acoustic_fingerprint_id'] = Variable<String>(
+        acousticFingerprintId.value,
+      );
+    }
+    if (lastScannedAt.present) {
+      map['last_scanned_at'] = Variable<DateTime>(lastScannedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SongRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('filePath: $filePath, ')
+          ..write('title: $title, ')
+          ..write('albumId: $albumId, ')
+          ..write('artistId: $artistId, ')
+          ..write('trackNumber: $trackNumber, ')
+          ..write('discNumber: $discNumber, ')
+          ..write('durationMs: $durationMs, ')
+          ..write('year: $year, ')
+          ..write('genre: $genre, ')
+          ..write('acousticFingerprintId: $acousticFingerprintId, ')
+          ..write('lastScannedAt: $lastScannedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $AppMetasTable appMetas = $AppMetasTable(this);
   late final $JobRecordsTable jobRecords = $JobRecordsTable(this);
+  late final $SongRecordsTable songRecords = $SongRecordsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [appMetas, jobRecords];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    appMetas,
+    jobRecords,
+    songRecords,
+  ];
 }
 
 typedef $$AppMetasTableCreateCompanionBuilder =
@@ -1318,6 +2061,349 @@ typedef $$JobRecordsTableProcessedTableManager =
       JobRecord,
       PrefetchHooks Function()
     >;
+typedef $$SongRecordsTableCreateCompanionBuilder =
+    SongRecordsCompanion Function({
+      required String id,
+      required String filePath,
+      required String title,
+      Value<String?> albumId,
+      Value<String?> artistId,
+      Value<int?> trackNumber,
+      Value<int?> discNumber,
+      Value<int?> durationMs,
+      Value<int?> year,
+      Value<String?> genre,
+      Value<String?> acousticFingerprintId,
+      Value<DateTime?> lastScannedAt,
+      Value<int> rowid,
+    });
+typedef $$SongRecordsTableUpdateCompanionBuilder =
+    SongRecordsCompanion Function({
+      Value<String> id,
+      Value<String> filePath,
+      Value<String> title,
+      Value<String?> albumId,
+      Value<String?> artistId,
+      Value<int?> trackNumber,
+      Value<int?> discNumber,
+      Value<int?> durationMs,
+      Value<int?> year,
+      Value<String?> genre,
+      Value<String?> acousticFingerprintId,
+      Value<DateTime?> lastScannedAt,
+      Value<int> rowid,
+    });
+
+class $$SongRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $SongRecordsTable> {
+  $$SongRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get albumId => $composableBuilder(
+    column: $table.albumId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get artistId => $composableBuilder(
+    column: $table.artistId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get discNumber => $composableBuilder(
+    column: $table.discNumber,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get genre => $composableBuilder(
+    column: $table.genre,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get acousticFingerprintId => $composableBuilder(
+    column: $table.acousticFingerprintId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastScannedAt => $composableBuilder(
+    column: $table.lastScannedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$SongRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SongRecordsTable> {
+  $$SongRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get filePath => $composableBuilder(
+    column: $table.filePath,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get albumId => $composableBuilder(
+    column: $table.albumId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get artistId => $composableBuilder(
+    column: $table.artistId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get discNumber => $composableBuilder(
+    column: $table.discNumber,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get year => $composableBuilder(
+    column: $table.year,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get genre => $composableBuilder(
+    column: $table.genre,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get acousticFingerprintId => $composableBuilder(
+    column: $table.acousticFingerprintId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastScannedAt => $composableBuilder(
+    column: $table.lastScannedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$SongRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SongRecordsTable> {
+  $$SongRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get filePath =>
+      $composableBuilder(column: $table.filePath, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get albumId =>
+      $composableBuilder(column: $table.albumId, builder: (column) => column);
+
+  GeneratedColumn<String> get artistId =>
+      $composableBuilder(column: $table.artistId, builder: (column) => column);
+
+  GeneratedColumn<int> get trackNumber => $composableBuilder(
+    column: $table.trackNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get discNumber => $composableBuilder(
+    column: $table.discNumber,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get durationMs => $composableBuilder(
+    column: $table.durationMs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get year =>
+      $composableBuilder(column: $table.year, builder: (column) => column);
+
+  GeneratedColumn<String> get genre =>
+      $composableBuilder(column: $table.genre, builder: (column) => column);
+
+  GeneratedColumn<String> get acousticFingerprintId => $composableBuilder(
+    column: $table.acousticFingerprintId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastScannedAt => $composableBuilder(
+    column: $table.lastScannedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$SongRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SongRecordsTable,
+          SongRecord,
+          $$SongRecordsTableFilterComposer,
+          $$SongRecordsTableOrderingComposer,
+          $$SongRecordsTableAnnotationComposer,
+          $$SongRecordsTableCreateCompanionBuilder,
+          $$SongRecordsTableUpdateCompanionBuilder,
+          (
+            SongRecord,
+            BaseReferences<_$AppDatabase, $SongRecordsTable, SongRecord>,
+          ),
+          SongRecord,
+          PrefetchHooks Function()
+        > {
+  $$SongRecordsTableTableManager(_$AppDatabase db, $SongRecordsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SongRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SongRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SongRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> filePath = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String?> albumId = const Value.absent(),
+                Value<String?> artistId = const Value.absent(),
+                Value<int?> trackNumber = const Value.absent(),
+                Value<int?> discNumber = const Value.absent(),
+                Value<int?> durationMs = const Value.absent(),
+                Value<int?> year = const Value.absent(),
+                Value<String?> genre = const Value.absent(),
+                Value<String?> acousticFingerprintId = const Value.absent(),
+                Value<DateTime?> lastScannedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SongRecordsCompanion(
+                id: id,
+                filePath: filePath,
+                title: title,
+                albumId: albumId,
+                artistId: artistId,
+                trackNumber: trackNumber,
+                discNumber: discNumber,
+                durationMs: durationMs,
+                year: year,
+                genre: genre,
+                acousticFingerprintId: acousticFingerprintId,
+                lastScannedAt: lastScannedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String filePath,
+                required String title,
+                Value<String?> albumId = const Value.absent(),
+                Value<String?> artistId = const Value.absent(),
+                Value<int?> trackNumber = const Value.absent(),
+                Value<int?> discNumber = const Value.absent(),
+                Value<int?> durationMs = const Value.absent(),
+                Value<int?> year = const Value.absent(),
+                Value<String?> genre = const Value.absent(),
+                Value<String?> acousticFingerprintId = const Value.absent(),
+                Value<DateTime?> lastScannedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SongRecordsCompanion.insert(
+                id: id,
+                filePath: filePath,
+                title: title,
+                albumId: albumId,
+                artistId: artistId,
+                trackNumber: trackNumber,
+                discNumber: discNumber,
+                durationMs: durationMs,
+                year: year,
+                genre: genre,
+                acousticFingerprintId: acousticFingerprintId,
+                lastScannedAt: lastScannedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$SongRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SongRecordsTable,
+      SongRecord,
+      $$SongRecordsTableFilterComposer,
+      $$SongRecordsTableOrderingComposer,
+      $$SongRecordsTableAnnotationComposer,
+      $$SongRecordsTableCreateCompanionBuilder,
+      $$SongRecordsTableUpdateCompanionBuilder,
+      (
+        SongRecord,
+        BaseReferences<_$AppDatabase, $SongRecordsTable, SongRecord>,
+      ),
+      SongRecord,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1326,4 +2412,6 @@ class $AppDatabaseManager {
       $$AppMetasTableTableManager(_db, _db.appMetas);
   $$JobRecordsTableTableManager get jobRecords =>
       $$JobRecordsTableTableManager(_db, _db.jobRecords);
+  $$SongRecordsTableTableManager get songRecords =>
+      $$SongRecordsTableTableManager(_db, _db.songRecords);
 }

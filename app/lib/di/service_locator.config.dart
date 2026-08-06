@@ -17,9 +17,11 @@ import '../bootstrap/bootstrap.dart' as _i944;
 import '../core/logging/app_logger.dart' as _i412;
 import '../data/job_queue/drift_job_queue_repository.dart' as _i124;
 import '../data/job_queue/job_executor.dart' as _i365;
+import '../data/library/drift_music_library_repository.dart' as _i834;
 import '../data/scanner/local_directory_scanner.dart' as _i543;
 import '../db/app_database.dart' as _i951;
 import '../domain/repositories/i_job_queue_repository.dart' as _i854;
+import '../domain/repositories/i_music_library_repository.dart' as _i294;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -39,21 +41,28 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i951.AppDatabase>(),
       ),
     );
+    gh.lazySingleton<_i294.IMusicLibraryRepository>(
+      () => _i834.DriftMusicLibraryRepository(
+        gh<_i951.AppDatabase>(),
+        gh<_i412.AppLogger>(),
+      ),
+    );
     gh.lazySingleton<_i854.IJobQueueRepository>(
       () => _i124.DriftJobQueueRepository(
         gh<_i951.AppDatabase>(),
         gh<_i412.AppLogger>(),
       ),
     );
+    gh.factory<_i365.JobExecutor>(
+      () => _i365.JobExecutor(
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+        gh<_i294.IMusicLibraryRepository>(),
+      ),
+    );
     gh.factory<_i970.ScanAndEnqueueUseCase>(
       () => _i970.ScanAndEnqueueUseCase(
         gh<_i543.LocalDirectoryScanner>(),
-        gh<_i854.IJobQueueRepository>(),
-        gh<_i412.AppLogger>(),
-      ),
-    );
-    gh.factory<_i365.JobExecutor>(
-      () => _i365.JobExecutor(
         gh<_i854.IJobQueueRepository>(),
         gh<_i412.AppLogger>(),
       ),
