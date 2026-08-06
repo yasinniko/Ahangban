@@ -10,6 +10,10 @@ enum JobType {
   tagWrite,
   /// Day-1 audio parse/fingerprint probe via flutter_rust_bridge.
   audioParse,
+  /// Move/rename files into Artist/Album structure.
+  fileOrganize,
+  /// Reverses a prior physical write/move using stored before/after payload.
+  undo,
 }
 
 enum JobStatus {

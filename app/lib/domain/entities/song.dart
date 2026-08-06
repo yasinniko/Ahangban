@@ -10,6 +10,10 @@ abstract class Song with _$Song {
     required String title,
     String? albumId,
     String? artistId,
+    /// Display / tag artist name (optional; may be unresolved from library ids).
+    String? artistName,
+    /// Display / tag album title.
+    String? albumTitle,
     int? trackNumber,
     int? discNumber,
     int? durationMs,

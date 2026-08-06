@@ -1,0 +1,153 @@
+import 'dart:io';
+
+import 'package:app/core/errors/app_failure.dart';
+import 'package:app/core/logging/app_logger.dart';
+import 'package:app/domain/dtos/tag_write_request.dart';
+import 'package:app/domain/entities/song.dart';
+import 'package:app/domain/repositories/i_tag_editor_repository.dart';
+import 'package:app/src/rust/api/tag_editor.dart';
+import 'package:fpdart/fpdart.dart';
+import 'package:injectable/injectable.dart';
+import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
+
+typedef ReadTagsFn = AudioTags Function({required String path});
+typedef WriteTagsFn = String Function({
+  required String path,
+  required AudioTags tags,
+});
+typedef MoveFileFn = String Function({
+  required String sourcePath,
+  required String destinationPath,
+});
+
+@LazySingleton(as: ITagEditorRepository)
+class RustTagEditorRepository implements ITagEditorRepository {
+  RustTagEditorRepository(this._logger)
+      : _readTags = readAudioTags,
+        _writeTags = writeAudioTagsAtomic,
+        _moveFile = moveFileAtomic;
+
+  RustTagEditorRepository.forTesting(
+    this._logger, {
+    required this._readTags,
+    required this._writeTags,
+    required this._moveFile,
+  });
+
+  final AppLogger _logger;
+  final ReadTagsFn _readTags;
+  final WriteTagsFn _writeTags;
+  final MoveFileFn _moveFile;
+  final Uuid _uuid = const Uuid();
+
+  @override
+  AppTask<Song> readTags(String filePath) {
+    return TaskEither.tryCatch(
+      () async {
+        final tags = _readTags(path: filePath);
+        return _toSong(filePath: filePath, tags: tags);
+      },
+      _mapIoError,
+    );
+  }
+
+  @override
+  AppTask<Song> writeTags(TagWriteRequest request) {
+    return TaskEither.tryCatch(
+      () async {
+        final existing = _readTags(path: request.filePath);
+        final merged = AudioTags(
+          title: request.title ?? existing.title,
+          artist: request.artistName ?? existing.artist,
+          album: request.albumTitle ?? existing.album,
+          year: request.year ?? existing.year,
+          track: request.trackNumber ?? existing.track,
+          genre: request.genre ?? existing.genre,
+        );
+
+        final stopwatch = Stopwatch()..start();
+        final writtenPath = _writeTags(path: request.filePath, tags: merged);
+        stopwatch.stop();
+        _logger.performance(
+          'Atomic tag write: $writtenPath',
+          duration: stopwatch.elapsed,
+        );
+
+        return _toSong(
+          filePath: writtenPath,
+          tags: merged,
+          songId: request.songId,
+        );
+      },
+      _mapIoError,
+    );
+  }
+
+  @override
+  AppTask<String> moveFile({
+    required String sourcePath,
+    required String destinationPath,
+  }) {
+    return TaskEither.tryCatch(
+      () async {
+        final stopwatch = Stopwatch()..start();
+        final result = _moveFile(
+          sourcePath: sourcePath,
+          destinationPath: destinationPath,
+        );
+        stopwatch.stop();
+        _logger.performance(
+          'Atomic move: $sourcePath -> $result',
+          duration: stopwatch.elapsed,
+        );
+        return result;
+      },
+      _mapIoError,
+    );
+  }
+
+  Song _toSong({
+    required String filePath,
+    required AudioTags tags,
+    String? songId,
+  }) {
+    return Song(
+      id: songId ?? _uuid.v4(),
+      filePath: filePath,
+      title: tags.title?.isNotEmpty == true
+          ? tags.title!
+          : p.basenameWithoutExtension(filePath),
+      artistName: tags.artist,
+      albumTitle: tags.album,
+      year: tags.year,
+      trackNumber: tags.track,
+      genre: tags.genre,
+    );
+  }
+
+  AppFailure _mapIoError(Object error, StackTrace stackTrace) {
+    if (error is AppFailure) {
+      return error;
+    }
+    if (error is PathAccessException || error is FileSystemException) {
+      return InfrastructureFailure(
+        'File permission or I/O error in tag editor',
+        cause: error,
+      );
+    }
+    final message = error.toString();
+    if (message.contains('permission') ||
+        message.contains('Access is denied') ||
+        message.contains('denied')) {
+      return InfrastructureFailure(
+        'File permission denied while editing tags',
+        cause: error,
+      );
+    }
+    return InfrastructureFailure(
+      'Tag editor operation failed',
+      cause: error,
+    );
+  }
+}

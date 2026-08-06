@@ -12,7 +12,9 @@
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
+import '../application/apply_organization_use_case.dart' as _i620;
 import '../application/enrich_metadata_use_case.dart' as _i993;
+import '../application/preview_organization_use_case.dart' as _i331;
 import '../application/scan_and_enqueue_use_case.dart' as _i970;
 import '../bootstrap/bootstrap.dart' as _i944;
 import '../core/config/provider_secrets.dart' as _i185;
@@ -27,10 +29,12 @@ import '../data/plugins/acoustid_plugin.dart' as _i643;
 import '../data/plugins/metadata_plugin_registry.dart' as _i405;
 import '../data/plugins/musicbrainz_plugin.dart' as _i16;
 import '../data/scanner/local_directory_scanner.dart' as _i543;
+import '../data/tags/rust_tag_editor_repository.dart' as _i416;
 import '../db/app_database.dart' as _i951;
 import '../domain/plugins/i_metadata_provider_plugin.dart' as _i513;
 import '../domain/repositories/i_job_queue_repository.dart' as _i854;
 import '../domain/repositories/i_music_library_repository.dart' as _i294;
+import '../domain/repositories/i_tag_editor_repository.dart' as _i842;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -39,12 +43,18 @@ extension GetItInjectableX on _i174.GetIt {
     _i526.EnvironmentFilter? environmentFilter,
   }) {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
+    gh.factory<_i331.PreviewOrganizationUseCase>(
+      () => _i331.PreviewOrganizationUseCase(),
+    );
     gh.lazySingleton<_i185.ProviderSecrets>(
       () => const _i185.ProviderSecrets(),
     );
     gh.lazySingleton<_i94.ApiRateLimiter>(() => _i94.ApiRateLimiter());
     gh.lazySingleton<_i951.AppDatabase>(() => _i951.AppDatabase());
     gh.lazySingleton<_i412.AppLogger>(() => _i412.AppLoggerImpl());
+    gh.lazySingleton<_i842.ITagEditorRepository>(
+      () => _i416.RustTagEditorRepository(gh<_i412.AppLogger>()),
+    );
     gh.lazySingleton<_i543.LocalDirectoryScanner>(
       () => _i543.LocalDirectoryScanner(gh<_i412.AppLogger>()),
     );
@@ -74,6 +84,12 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i124.DriftJobQueueRepository(
         gh<_i951.AppDatabase>(),
         gh<_i412.AppLogger>(),
+      ),
+    );
+    gh.factory<_i620.ApplyOrganizationUseCase>(
+      () => _i620.ApplyOrganizationUseCase(
+        gh<_i842.ITagEditorRepository>(),
+        gh<_i854.IJobQueueRepository>(),
       ),
     );
     gh.factory<_i365.JobExecutor>(
