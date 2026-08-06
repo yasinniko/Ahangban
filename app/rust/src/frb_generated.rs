@@ -38,7 +38,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
                     default_rust_auto_opaque = RustAutoOpaqueMoi,
                 );
                 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.12.0";
-                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 884447055;
+                pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1735531390;
             
 
 // Section: executor
@@ -64,6 +64,14 @@ fn wire__crate__api__tag_editor__audio_tags_default_impl(port_: flutter_rust_bri
                 transform_result_sse::<_, ()>((move || {
                      let output_ok = Result::<_,()>::Ok(crate::api::audio_parser::generate_acoustic_fingerprint(api_path))?;   Ok(output_ok)
                 })()) })
+            }fn wire__crate__api__audio_inspector__hash_audio_payload_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "hash_audio_payload", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || { 
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Result::<_,()>::Ok(crate::api::audio_inspector::hash_audio_payload(api_path))?;   Ok(output_ok)
+                })()) })
             }fn wire__crate__api__audio_parser__init_app_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "init_app", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || { 
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -73,6 +81,14 @@ fn wire__crate__api__tag_editor__audio_tags_default_impl(port_: flutter_rust_bri
                          let output_ok = Result::<_,()>::Ok({ crate::api::audio_parser::init_app(); })?;   Ok(output_ok)
                     })())
                 } })
+            }fn wire__crate__api__audio_inspector__inspect_audio_file_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "inspect_audio_file", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || { 
+            let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
+            let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_path = <String>::sse_decode(&mut deserializer);deserializer.end();
+                transform_result_sse::<_, ()>((move || {
+                     let output_ok = Result::<_,()>::Ok(crate::api::audio_inspector::inspect_audio_file(api_path))?;   Ok(output_ok)
+                })()) })
             }fn wire__crate__api__tag_editor__move_file_atomic_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "move_file_atomic", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || { 
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -126,6 +142,24 @@ let mut var_algorithm = <String>::sse_decode(deserializer);
 return crate::api::audio_parser::AcousticFingerprintResult{fingerprint: var_fingerprint, duration_secs: var_durationSecs, algorithm: var_algorithm};}
                 }
                 
+                impl SseDecode for crate::api::audio_inspector::AudioInspectionResult {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_path = <String>::sse_decode(deserializer);
+let mut var_isReadable = <bool>::sse_decode(deserializer);
+let mut var_isCorrupted = <bool>::sse_decode(deserializer);
+let mut var_corruptionReasons = <String>::sse_decode(deserializer);
+let mut var_format = <String>::sse_decode(deserializer);
+let mut var_durationMs = <Option<i64>>::sse_decode(deserializer);
+let mut var_bitrateKbps = <Option<i32>>::sse_decode(deserializer);
+let mut var_sampleRateHz = <Option<i32>>::sse_decode(deserializer);
+let mut var_channels = <Option<i32>>::sse_decode(deserializer);
+let mut var_isLossless = <bool>::sse_decode(deserializer);
+let mut var_audioPayloadSha256 = <Option<String>>::sse_decode(deserializer);
+let mut var_fileSizeBytes = <u64>::sse_decode(deserializer);
+let mut var_errorMessage = <Option<String>>::sse_decode(deserializer);
+return crate::api::audio_inspector::AudioInspectionResult{path: var_path, is_readable: var_isReadable, is_corrupted: var_isCorrupted, corruption_reasons: var_corruptionReasons, format: var_format, duration_ms: var_durationMs, bitrate_kbps: var_bitrateKbps, sample_rate_hz: var_sampleRateHz, channels: var_channels, is_lossless: var_isLossless, audio_payload_sha256: var_audioPayloadSha256, file_size_bytes: var_fileSizeBytes, error_message: var_errorMessage};}
+                }
+                
                 impl SseDecode for crate::api::tag_editor::AudioTags {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {let mut var_title = <Option<String>>::sse_decode(deserializer);
@@ -137,6 +171,11 @@ let mut var_genre = <Option<String>>::sse_decode(deserializer);
 return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, album: var_album, year: var_year, track: var_track, genre: var_genre};}
                 }
                 
+                impl SseDecode for bool {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u8().unwrap() != 0}
+                }
+                
                 impl SseDecode for f64 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_f64::<NativeEndian>().unwrap()}
@@ -145,6 +184,11 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
                 impl SseDecode for i32 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_i32::<NativeEndian>().unwrap()}
+                }
+                
+                impl SseDecode for i64 {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_i64::<NativeEndian>().unwrap()}
                 }
                 
                 impl SseDecode for Vec<u8> {
@@ -173,6 +217,15 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
             }}
                 }
                 
+                impl SseDecode for Option<i64> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {if (<bool>::sse_decode(deserializer)) {
+                return Some(<i64>::sse_decode(deserializer));
+            } else {
+                return None;
+            }}
+                }
+                
                 impl SseDecode for Option<u32> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {if (<bool>::sse_decode(deserializer)) {
@@ -187,6 +240,11 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u32::<NativeEndian>().unwrap()}
                 }
                 
+                impl SseDecode for u64 {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u64::<NativeEndian>().unwrap()}
+                }
+                
                 impl SseDecode for u8 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u8().unwrap()}
@@ -195,11 +253,6 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
                 impl SseDecode for () {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {}
-                }
-                
-                impl SseDecode for bool {
-                    // Codec=Sse (Serialization based), see doc to use other codecs
-                    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {deserializer.cursor.read_u8().unwrap() != 0}
                 }
                 
                 fn pde_ffi_dispatcher_primary_impl(
@@ -211,7 +264,7 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
                     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
                     match func_id {
                         1 => wire__crate__api__tag_editor__audio_tags_default_impl(port, ptr, rust_vec_len, data_len),
-3 => wire__crate__api__audio_parser__init_app_impl(port, ptr, rust_vec_len, data_len),
+4 => wire__crate__api__audio_parser__init_app_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -225,10 +278,12 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
                     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
                     match func_id {
                         2 => wire__crate__api__audio_parser__generate_acoustic_fingerprint_impl(ptr, rust_vec_len, data_len),
-4 => wire__crate__api__tag_editor__move_file_atomic_impl(ptr, rust_vec_len, data_len),
-5 => wire__crate__api__audio_parser__parse_audio_probe_impl(ptr, rust_vec_len, data_len),
-6 => wire__crate__api__tag_editor__read_audio_tags_impl(ptr, rust_vec_len, data_len),
-7 => wire__crate__api__tag_editor__write_audio_tags_atomic_impl(ptr, rust_vec_len, data_len),
+3 => wire__crate__api__audio_inspector__hash_audio_payload_impl(ptr, rust_vec_len, data_len),
+5 => wire__crate__api__audio_inspector__inspect_audio_file_impl(ptr, rust_vec_len, data_len),
+6 => wire__crate__api__tag_editor__move_file_atomic_impl(ptr, rust_vec_len, data_len),
+7 => wire__crate__api__audio_parser__parse_audio_probe_impl(ptr, rust_vec_len, data_len),
+8 => wire__crate__api__tag_editor__read_audio_tags_impl(ptr, rust_vec_len, data_len),
+9 => wire__crate__api__tag_editor__write_audio_tags_atomic_impl(ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -249,6 +304,32 @@ self.algorithm.into_into_dart().into_dart()
             impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::audio_parser::AcousticFingerprintResult {}
 impl flutter_rust_bridge::IntoIntoDart<crate::api::audio_parser::AcousticFingerprintResult> for crate::api::audio_parser::AcousticFingerprintResult {
             fn into_into_dart(self) -> crate::api::audio_parser::AcousticFingerprintResult {
+                self
+            }
+        }
+// Codec=Dco (DartCObject based), see doc to use other codecs
+            impl flutter_rust_bridge::IntoDart for crate::api::audio_inspector::AudioInspectionResult {
+                fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+                    [
+                    self.path.into_into_dart().into_dart(),
+self.is_readable.into_into_dart().into_dart(),
+self.is_corrupted.into_into_dart().into_dart(),
+self.corruption_reasons.into_into_dart().into_dart(),
+self.format.into_into_dart().into_dart(),
+self.duration_ms.into_into_dart().into_dart(),
+self.bitrate_kbps.into_into_dart().into_dart(),
+self.sample_rate_hz.into_into_dart().into_dart(),
+self.channels.into_into_dart().into_dart(),
+self.is_lossless.into_into_dart().into_dart(),
+self.audio_payload_sha256.into_into_dart().into_dart(),
+self.file_size_bytes.into_into_dart().into_dart(),
+self.error_message.into_into_dart().into_dart()
+                ].into_dart()
+                }
+            }
+            impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::audio_inspector::AudioInspectionResult {}
+impl flutter_rust_bridge::IntoIntoDart<crate::api::audio_inspector::AudioInspectionResult> for crate::api::audio_inspector::AudioInspectionResult {
+            fn into_into_dart(self) -> crate::api::audio_inspector::AudioInspectionResult {
                 self
             }
         }
@@ -284,6 +365,23 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_editor::AudioTags> for cr
 <String>::sse_encode(self.algorithm, serializer);}
                 }
                 
+                impl SseEncode for crate::api::audio_inspector::AudioInspectionResult {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<String>::sse_encode(self.path, serializer);
+<bool>::sse_encode(self.is_readable, serializer);
+<bool>::sse_encode(self.is_corrupted, serializer);
+<String>::sse_encode(self.corruption_reasons, serializer);
+<String>::sse_encode(self.format, serializer);
+<Option<i64>>::sse_encode(self.duration_ms, serializer);
+<Option<i32>>::sse_encode(self.bitrate_kbps, serializer);
+<Option<i32>>::sse_encode(self.sample_rate_hz, serializer);
+<Option<i32>>::sse_encode(self.channels, serializer);
+<bool>::sse_encode(self.is_lossless, serializer);
+<Option<String>>::sse_encode(self.audio_payload_sha256, serializer);
+<u64>::sse_encode(self.file_size_bytes, serializer);
+<Option<String>>::sse_encode(self.error_message, serializer);}
+                }
+                
                 impl SseEncode for crate::api::tag_editor::AudioTags {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<Option<String>>::sse_encode(self.title, serializer);
@@ -294,6 +392,11 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_editor::AudioTags> for cr
 <Option<String>>::sse_encode(self.genre, serializer);}
                 }
                 
+                impl SseEncode for bool {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u8(self as _).unwrap();}
+                }
+                
                 impl SseEncode for f64 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_f64::<NativeEndian>(self).unwrap();}
@@ -302,6 +405,11 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_editor::AudioTags> for cr
                 impl SseEncode for i32 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_i32::<NativeEndian>(self).unwrap();}
+                }
+                
+                impl SseEncode for i64 {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_i64::<NativeEndian>(self).unwrap();}
                 }
                 
                 impl SseEncode for Vec<u8> {
@@ -326,6 +434,14 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_editor::AudioTags> for cr
                 }}
                 }
                 
+                impl SseEncode for Option<i64> {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.is_some(), serializer);
+                if let Some(value) = self {
+                    <i64>::sse_encode(value, serializer);
+                }}
+                }
+                
                 impl SseEncode for Option<u32> {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {<bool>::sse_encode(self.is_some(), serializer);
@@ -339,6 +455,11 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_editor::AudioTags> for cr
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u32::<NativeEndian>(self).unwrap();}
                 }
                 
+                impl SseEncode for u64 {
+                    // Codec=Sse (Serialization based), see doc to use other codecs
+                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u64::<NativeEndian>(self).unwrap();}
+                }
+                
                 impl SseEncode for u8 {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u8(self).unwrap();}
@@ -347,11 +468,6 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_editor::AudioTags> for cr
                 impl SseEncode for () {
                     // Codec=Sse (Serialization based), see doc to use other codecs
                     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {}
-                }
-                
-                impl SseEncode for bool {
-                    // Codec=Sse (Serialization based), see doc to use other codecs
-                    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {serializer.cursor.write_u8(self as _).unwrap();}
                 }
                 
 

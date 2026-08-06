@@ -1,3 +1,5 @@
+import 'package:app/application/analyze_audio_integrity_use_case.dart';
+import 'package:app/application/detect_duplicates_use_case.dart';
 import 'package:app/application/execute_undo_use_case.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
@@ -16,9 +18,8 @@ typedef AudioProbeFn = String Function({required String path});
 
 /// Executes pending jobs from the persistent queue.
 ///
-/// For [JobType.audioParse], invokes the Day-1 Rust `parseAudioProbe` bridge
-/// and upserts a library song foundation record.
-/// For [JobType.undo], restores paths/tags via [ExecuteUndoUseCase].
+/// CPU-heavy integrity / hash work is invoked here so it never runs on the UI
+/// isolate — callers enqueue jobs and process them via [processPending].
 @injectable
 class JobExecutor {
   JobExecutor(
@@ -26,6 +27,8 @@ class JobExecutor {
     this._logger,
     this._library,
     this._executeUndo,
+    this._analyzeIntegrity,
+    this._detectDuplicates,
   ) : _audioProbe = parseAudioProbe;
 
   /// Test constructor that injects a fake probe (avoids native Rust).
@@ -35,12 +38,16 @@ class JobExecutor {
     this._audioProbe, {
     this._library,
     this._executeUndo,
+    this._analyzeIntegrity,
+    this._detectDuplicates,
   });
 
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
   final IMusicLibraryRepository? _library;
   final ExecuteUndoUseCase? _executeUndo;
+  final AnalyzeAudioIntegrityUseCase? _analyzeIntegrity;
+  final DetectDuplicatesUseCase? _detectDuplicates;
   final AudioProbeFn _audioProbe;
   final Uuid _uuid = const Uuid();
 
@@ -104,14 +111,19 @@ class JobExecutor {
           (_) {},
         );
 
-        if (job.type == JobType.audioParse) {
-          await _executeAudioParse(job);
-        } else if (job.type == JobType.undo) {
-          await _executeUndoJob(job);
-        } else {
-          throw UnimplementedFailure(
-            'Job type ${job.type.name} is not executable yet',
-          );
+        switch (job.type) {
+          case JobType.audioParse:
+            await _executeAudioParse(job);
+          case JobType.undo:
+            await _executeUndoJob(job);
+          case JobType.audioIntegrityScan:
+            await _executeIntegrityScan(job);
+          case JobType.duplicateDetection:
+            await _executeDuplicateDetection(job);
+          default:
+            throw UnimplementedFailure(
+              'Job type ${job.type.name} is not executable yet',
+            );
         }
 
         final completed = await _jobQueue.markCompleted(job.id).run();
@@ -127,6 +139,55 @@ class JobExecutor {
         return Left(failure);
       }
     });
+  }
+
+  Future<void> _executeIntegrityScan(Job job) async {
+    final analyze = _analyzeIntegrity;
+    if (analyze == null) {
+      throw const UnimplementedFailure(
+        'AnalyzeAudioIntegrityUseCase is not wired',
+      );
+    }
+    final filePath = job.payload['filePath'];
+    final songId = job.payload['songId'];
+    if (filePath == null ||
+        filePath.isEmpty ||
+        songId == null ||
+        songId.isEmpty) {
+      throw const ValidationFailure(
+        'audioIntegrityScan requires payload.songId and payload.filePath',
+      );
+    }
+
+    final result = await analyze(songId: songId, filePath: filePath).run();
+    result.match(
+      (failure) => throw failure,
+      (_) {},
+    );
+
+    final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
+    progress.match(
+      (failure) => throw failure,
+      (_) {},
+    );
+  }
+
+  Future<void> _executeDuplicateDetection(Job job) async {
+    final detect = _detectDuplicates;
+    if (detect == null) {
+      throw const UnimplementedFailure('DetectDuplicatesUseCase is not wired');
+    }
+    final limit = int.tryParse(job.payload['songLimit'] ?? '') ?? 2000;
+    final result = await detect(songLimit: limit).run();
+    result.match(
+      (failure) => throw failure,
+      (_) {},
+    );
+    final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
+    progress.match(
+      (failure) => throw failure,
+      (_) {},
+    );
   }
 
   Future<void> _executeUndoJob(Job job) async {

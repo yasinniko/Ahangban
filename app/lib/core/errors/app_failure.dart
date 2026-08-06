@@ -37,6 +37,10 @@ class PluginFailure extends AppFailure {
   const PluginFailure(super.message, {this.pluginId, super.cause});
 }
 
+class CorruptionFailure extends AppFailure {
+  const CorruptionFailure(super.message, {super.cause});
+}
+
 class JobFailure extends AppFailure {
   final String? jobId;
 

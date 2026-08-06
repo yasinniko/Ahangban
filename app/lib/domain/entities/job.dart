@@ -14,6 +14,12 @@ enum JobType {
   fileOrganize,
   /// Reverses a prior physical write/move using stored before/after payload.
   undo,
+  /// Deep Rust integrity scan (payload hash + corruption) for one file.
+  audioIntegrityScan,
+  /// Batch duplicate detection over analyzed library tracks.
+  duplicateDetection,
+  /// Prepare Unknown/ routing preview for unidentified tracks.
+  unknownRouting,
 }
 
 enum JobStatus {

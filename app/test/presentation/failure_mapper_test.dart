@@ -18,4 +18,12 @@ void main() {
       contains('local storage'),
     );
   });
+
+  test('maps CorruptionFailure with file context', () {
+    const failure = CorruptionFailure('broken_wav_header');
+    expect(
+      FailureMapper.toUserMessage(failure),
+      contains('corrupted'),
+    );
+  });
 }

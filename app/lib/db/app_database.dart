@@ -65,7 +65,72 @@ class ProviderResponseCaches extends Table {
   Set<Column> get primaryKey => {cacheKey};
 }
 
-@DriftDatabase(tables: [AppMetas, JobRecords, SongRecords, ProviderResponseCaches])
+/// Per-song deep analysis (payload hash, fingerprint, quality signals).
+class AudioAnalysisRecords extends Table {
+  TextColumn get songId => text()();
+  TextColumn get audioPayloadSha256 => text().nullable()();
+  TextColumn get acousticFingerprint => text().nullable()();
+  IntColumn get durationMs => integer().nullable()();
+  IntColumn get bitrateKbps => integer().nullable()();
+  TextColumn get format => text().nullable()();
+  BoolColumn get isLossless => boolean().withDefault(const Constant(false))();
+  BoolColumn get isCorrupted => boolean().withDefault(const Constant(false))();
+  TextColumn get corruptionReasons => text().withDefault(const Constant(''))();
+  DateTimeColumn get analyzedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {songId};
+}
+
+/// A set of songs believed to be duplicates of each other.
+class DuplicateGroupRecords extends Table {
+  TextColumn get id => text()();
+  /// Highest-confidence strategy that formed the group.
+  TextColumn get matchStrategy => text()();
+  TextColumn get recommendedSongId => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Membership of a song inside a [DuplicateGroupRecords] row.
+class DuplicateGroupMemberRecords extends Table {
+  TextColumn get groupId => text()();
+  TextColumn get songId => text()();
+  RealColumn get qualityScore => real().withDefault(const Constant(0.0))();
+  BoolColumn get isRecommended => boolean().withDefault(const Constant(false))();
+
+  @override
+  Set<Column> get primaryKey => {groupId, songId};
+}
+
+/// Log of files that failed deep audio inspection.
+class CorruptedFileRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get filePath => text()();
+  TextColumn get songId => text().nullable()();
+  TextColumn get reasonsJson => text()();
+  DateTimeColumn get detectedAt => dateTime()();
+  TextColumn get inspectionJson => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(
+  tables: [
+    AppMetas,
+    JobRecords,
+    SongRecords,
+    ProviderResponseCaches,
+    AudioAnalysisRecords,
+    DuplicateGroupRecords,
+    DuplicateGroupMemberRecords,
+    CorruptedFileRecords,
+  ],
+)
 @lazySingleton
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -74,7 +139,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -90,6 +155,12 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 4) {
             await m.createTable(providerResponseCaches);
+          }
+          if (from < 5) {
+            await m.createTable(audioAnalysisRecords);
+            await m.createTable(duplicateGroupRecords);
+            await m.createTable(duplicateGroupMemberRecords);
+            await m.createTable(corruptedFileRecords);
           }
         },
       );

@@ -12,6 +12,8 @@ abstract final class FailureMapper {
           ? 'Provider error: ${failure.message}'
           : 'Provider ($pluginId) error: ${failure.message}',
       JobFailure() => 'Job error: ${failure.message}',
+      CorruptionFailure() =>
+          'Audio file appears corrupted: ${failure.message}',
       InfrastructureFailure() =>
         'Something went wrong while accessing local storage or the file system.',
       UnimplementedFailure() => 'This feature is not available yet.',

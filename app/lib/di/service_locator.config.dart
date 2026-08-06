@@ -12,14 +12,19 @@
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
+import '../application/analyze_audio_integrity_use_case.dart' as _i83;
 import '../application/apply_organization_use_case.dart' as _i620;
+import '../application/detect_duplicates_use_case.dart' as _i806;
+import '../application/enqueue_integrity_jobs_use_case.dart' as _i179;
 import '../application/enrich_metadata_use_case.dart' as _i993;
 import '../application/execute_undo_use_case.dart' as _i280;
 import '../application/preview_organization_use_case.dart' as _i331;
+import '../application/route_unknown_songs_use_case.dart' as _i189;
 import '../application/scan_and_enqueue_use_case.dart' as _i970;
 import '../bootstrap/bootstrap.dart' as _i944;
 import '../core/config/provider_secrets.dart' as _i185;
 import '../core/logging/app_logger.dart' as _i412;
+import '../data/integrity/drift_integrity_repository.dart' as _i88;
 import '../data/job_queue/drift_job_queue_repository.dart' as _i124;
 import '../data/job_queue/job_executor.dart' as _i365;
 import '../data/library/drift_music_library_repository.dart' as _i834;
@@ -33,6 +38,7 @@ import '../data/scanner/local_directory_scanner.dart' as _i543;
 import '../data/tags/rust_tag_editor_repository.dart' as _i416;
 import '../db/app_database.dart' as _i951;
 import '../domain/plugins/i_metadata_provider_plugin.dart' as _i513;
+import '../domain/repositories/i_integrity_repository.dart' as _i112;
 import '../domain/repositories/i_job_queue_repository.dart' as _i854;
 import '../domain/repositories/i_music_library_repository.dart' as _i294;
 import '../domain/repositories/i_tag_editor_repository.dart' as _i842;
@@ -46,6 +52,9 @@ extension GetItInjectableX on _i174.GetIt {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
     gh.factory<_i331.PreviewOrganizationUseCase>(
       () => _i331.PreviewOrganizationUseCase(),
+    );
+    gh.factory<_i189.RouteUnknownSongsUseCase>(
+      () => _i189.RouteUnknownSongsUseCase(),
     );
     gh.lazySingleton<_i185.ProviderSecrets>(
       () => const _i185.ProviderSecrets(),
@@ -90,10 +99,29 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i412.AppLogger>(),
       ),
     );
+    gh.factory<_i179.EnqueueIntegrityJobsUseCase>(
+      () => _i179.EnqueueIntegrityJobsUseCase(gh<_i854.IJobQueueRepository>()),
+    );
+    gh.lazySingleton<_i112.IIntegrityRepository>(
+      () => _i88.DriftIntegrityRepository(
+        gh<_i951.AppDatabase>(),
+        gh<_i412.AppLogger>(),
+      ),
+    );
     gh.factory<_i620.ApplyOrganizationUseCase>(
       () => _i620.ApplyOrganizationUseCase(
         gh<_i842.ITagEditorRepository>(),
         gh<_i854.IJobQueueRepository>(),
+      ),
+    );
+    gh.factory<_i365.JobExecutor>(
+      () => _i365.JobExecutor(
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+        gh<_i294.IMusicLibraryRepository>(),
+        gh<_i280.ExecuteUndoUseCase>(),
+        gh<_i83.AnalyzeAudioIntegrityUseCase>(),
+        gh<_i806.DetectDuplicatesUseCase>(),
       ),
     );
     gh.lazySingleton<_i513.IMetadataProviderPlugin>(
@@ -117,12 +145,18 @@ extension GetItInjectableX on _i174.GetIt {
       ),
       instanceName: 'acoustid',
     );
-    gh.factory<_i365.JobExecutor>(
-      () => _i365.JobExecutor(
-        gh<_i854.IJobQueueRepository>(),
-        gh<_i412.AppLogger>(),
+    gh.factory<_i83.AnalyzeAudioIntegrityUseCase>(
+      () => _i83.AnalyzeAudioIntegrityUseCase(
         gh<_i294.IMusicLibraryRepository>(),
-        gh<_i280.ExecuteUndoUseCase>(),
+        gh<_i112.IIntegrityRepository>(),
+        gh<_i412.AppLogger>(),
+      ),
+    );
+    gh.factory<_i806.DetectDuplicatesUseCase>(
+      () => _i806.DetectDuplicatesUseCase(
+        gh<_i294.IMusicLibraryRepository>(),
+        gh<_i112.IIntegrityRepository>(),
+        gh<_i412.AppLogger>(),
       ),
     );
     gh.lazySingleton<_i405.MetadataPluginRegistry>(
