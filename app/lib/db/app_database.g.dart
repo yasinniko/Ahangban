@@ -1604,12 +1604,499 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
   }
 }
 
+class $ProviderResponseCachesTable extends ProviderResponseCaches
+    with TableInfo<$ProviderResponseCachesTable, ProviderResponseCache> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ProviderResponseCachesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _cacheKeyMeta = const VerificationMeta(
+    'cacheKey',
+  );
+  @override
+  late final GeneratedColumn<String> cacheKey = GeneratedColumn<String>(
+    'cache_key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _providerIdMeta = const VerificationMeta(
+    'providerId',
+  );
+  @override
+  late final GeneratedColumn<String> providerId = GeneratedColumn<String>(
+    'provider_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _requestUrlMeta = const VerificationMeta(
+    'requestUrl',
+  );
+  @override
+  late final GeneratedColumn<String> requestUrl = GeneratedColumn<String>(
+    'request_url',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _responseBodyMeta = const VerificationMeta(
+    'responseBody',
+  );
+  @override
+  late final GeneratedColumn<String> responseBody = GeneratedColumn<String>(
+    'response_body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _statusCodeMeta = const VerificationMeta(
+    'statusCode',
+  );
+  @override
+  late final GeneratedColumn<int> statusCode = GeneratedColumn<int>(
+    'status_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cachedAtMeta = const VerificationMeta(
+    'cachedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> cachedAt = GeneratedColumn<DateTime>(
+    'cached_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _expiresAtMeta = const VerificationMeta(
+    'expiresAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> expiresAt = GeneratedColumn<DateTime>(
+    'expires_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    cacheKey,
+    providerId,
+    requestUrl,
+    responseBody,
+    statusCode,
+    cachedAt,
+    expiresAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'provider_response_caches';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ProviderResponseCache> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('cache_key')) {
+      context.handle(
+        _cacheKeyMeta,
+        cacheKey.isAcceptableOrUnknown(data['cache_key']!, _cacheKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cacheKeyMeta);
+    }
+    if (data.containsKey('provider_id')) {
+      context.handle(
+        _providerIdMeta,
+        providerId.isAcceptableOrUnknown(data['provider_id']!, _providerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_providerIdMeta);
+    }
+    if (data.containsKey('request_url')) {
+      context.handle(
+        _requestUrlMeta,
+        requestUrl.isAcceptableOrUnknown(data['request_url']!, _requestUrlMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_requestUrlMeta);
+    }
+    if (data.containsKey('response_body')) {
+      context.handle(
+        _responseBodyMeta,
+        responseBody.isAcceptableOrUnknown(
+          data['response_body']!,
+          _responseBodyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_responseBodyMeta);
+    }
+    if (data.containsKey('status_code')) {
+      context.handle(
+        _statusCodeMeta,
+        statusCode.isAcceptableOrUnknown(data['status_code']!, _statusCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusCodeMeta);
+    }
+    if (data.containsKey('cached_at')) {
+      context.handle(
+        _cachedAtMeta,
+        cachedAt.isAcceptableOrUnknown(data['cached_at']!, _cachedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cachedAtMeta);
+    }
+    if (data.containsKey('expires_at')) {
+      context.handle(
+        _expiresAtMeta,
+        expiresAt.isAcceptableOrUnknown(data['expires_at']!, _expiresAtMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {cacheKey};
+  @override
+  ProviderResponseCache map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ProviderResponseCache(
+      cacheKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cache_key'],
+      )!,
+      providerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}provider_id'],
+      )!,
+      requestUrl: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_url'],
+      )!,
+      responseBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}response_body'],
+      )!,
+      statusCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}status_code'],
+      )!,
+      cachedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}cached_at'],
+      )!,
+      expiresAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}expires_at'],
+      ),
+    );
+  }
+
+  @override
+  $ProviderResponseCachesTable createAlias(String alias) {
+    return $ProviderResponseCachesTable(attachedDatabase, alias);
+  }
+}
+
+class ProviderResponseCache extends DataClass
+    implements Insertable<ProviderResponseCache> {
+  final String cacheKey;
+  final String providerId;
+  final String requestUrl;
+  final String responseBody;
+  final int statusCode;
+  final DateTime cachedAt;
+  final DateTime? expiresAt;
+  const ProviderResponseCache({
+    required this.cacheKey,
+    required this.providerId,
+    required this.requestUrl,
+    required this.responseBody,
+    required this.statusCode,
+    required this.cachedAt,
+    this.expiresAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['cache_key'] = Variable<String>(cacheKey);
+    map['provider_id'] = Variable<String>(providerId);
+    map['request_url'] = Variable<String>(requestUrl);
+    map['response_body'] = Variable<String>(responseBody);
+    map['status_code'] = Variable<int>(statusCode);
+    map['cached_at'] = Variable<DateTime>(cachedAt);
+    if (!nullToAbsent || expiresAt != null) {
+      map['expires_at'] = Variable<DateTime>(expiresAt);
+    }
+    return map;
+  }
+
+  ProviderResponseCachesCompanion toCompanion(bool nullToAbsent) {
+    return ProviderResponseCachesCompanion(
+      cacheKey: Value(cacheKey),
+      providerId: Value(providerId),
+      requestUrl: Value(requestUrl),
+      responseBody: Value(responseBody),
+      statusCode: Value(statusCode),
+      cachedAt: Value(cachedAt),
+      expiresAt: expiresAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(expiresAt),
+    );
+  }
+
+  factory ProviderResponseCache.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ProviderResponseCache(
+      cacheKey: serializer.fromJson<String>(json['cacheKey']),
+      providerId: serializer.fromJson<String>(json['providerId']),
+      requestUrl: serializer.fromJson<String>(json['requestUrl']),
+      responseBody: serializer.fromJson<String>(json['responseBody']),
+      statusCode: serializer.fromJson<int>(json['statusCode']),
+      cachedAt: serializer.fromJson<DateTime>(json['cachedAt']),
+      expiresAt: serializer.fromJson<DateTime?>(json['expiresAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'cacheKey': serializer.toJson<String>(cacheKey),
+      'providerId': serializer.toJson<String>(providerId),
+      'requestUrl': serializer.toJson<String>(requestUrl),
+      'responseBody': serializer.toJson<String>(responseBody),
+      'statusCode': serializer.toJson<int>(statusCode),
+      'cachedAt': serializer.toJson<DateTime>(cachedAt),
+      'expiresAt': serializer.toJson<DateTime?>(expiresAt),
+    };
+  }
+
+  ProviderResponseCache copyWith({
+    String? cacheKey,
+    String? providerId,
+    String? requestUrl,
+    String? responseBody,
+    int? statusCode,
+    DateTime? cachedAt,
+    Value<DateTime?> expiresAt = const Value.absent(),
+  }) => ProviderResponseCache(
+    cacheKey: cacheKey ?? this.cacheKey,
+    providerId: providerId ?? this.providerId,
+    requestUrl: requestUrl ?? this.requestUrl,
+    responseBody: responseBody ?? this.responseBody,
+    statusCode: statusCode ?? this.statusCode,
+    cachedAt: cachedAt ?? this.cachedAt,
+    expiresAt: expiresAt.present ? expiresAt.value : this.expiresAt,
+  );
+  ProviderResponseCache copyWithCompanion(
+    ProviderResponseCachesCompanion data,
+  ) {
+    return ProviderResponseCache(
+      cacheKey: data.cacheKey.present ? data.cacheKey.value : this.cacheKey,
+      providerId: data.providerId.present
+          ? data.providerId.value
+          : this.providerId,
+      requestUrl: data.requestUrl.present
+          ? data.requestUrl.value
+          : this.requestUrl,
+      responseBody: data.responseBody.present
+          ? data.responseBody.value
+          : this.responseBody,
+      statusCode: data.statusCode.present
+          ? data.statusCode.value
+          : this.statusCode,
+      cachedAt: data.cachedAt.present ? data.cachedAt.value : this.cachedAt,
+      expiresAt: data.expiresAt.present ? data.expiresAt.value : this.expiresAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderResponseCache(')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('providerId: $providerId, ')
+          ..write('requestUrl: $requestUrl, ')
+          ..write('responseBody: $responseBody, ')
+          ..write('statusCode: $statusCode, ')
+          ..write('cachedAt: $cachedAt, ')
+          ..write('expiresAt: $expiresAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    cacheKey,
+    providerId,
+    requestUrl,
+    responseBody,
+    statusCode,
+    cachedAt,
+    expiresAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ProviderResponseCache &&
+          other.cacheKey == this.cacheKey &&
+          other.providerId == this.providerId &&
+          other.requestUrl == this.requestUrl &&
+          other.responseBody == this.responseBody &&
+          other.statusCode == this.statusCode &&
+          other.cachedAt == this.cachedAt &&
+          other.expiresAt == this.expiresAt);
+}
+
+class ProviderResponseCachesCompanion
+    extends UpdateCompanion<ProviderResponseCache> {
+  final Value<String> cacheKey;
+  final Value<String> providerId;
+  final Value<String> requestUrl;
+  final Value<String> responseBody;
+  final Value<int> statusCode;
+  final Value<DateTime> cachedAt;
+  final Value<DateTime?> expiresAt;
+  final Value<int> rowid;
+  const ProviderResponseCachesCompanion({
+    this.cacheKey = const Value.absent(),
+    this.providerId = const Value.absent(),
+    this.requestUrl = const Value.absent(),
+    this.responseBody = const Value.absent(),
+    this.statusCode = const Value.absent(),
+    this.cachedAt = const Value.absent(),
+    this.expiresAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ProviderResponseCachesCompanion.insert({
+    required String cacheKey,
+    required String providerId,
+    required String requestUrl,
+    required String responseBody,
+    required int statusCode,
+    required DateTime cachedAt,
+    this.expiresAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : cacheKey = Value(cacheKey),
+       providerId = Value(providerId),
+       requestUrl = Value(requestUrl),
+       responseBody = Value(responseBody),
+       statusCode = Value(statusCode),
+       cachedAt = Value(cachedAt);
+  static Insertable<ProviderResponseCache> custom({
+    Expression<String>? cacheKey,
+    Expression<String>? providerId,
+    Expression<String>? requestUrl,
+    Expression<String>? responseBody,
+    Expression<int>? statusCode,
+    Expression<DateTime>? cachedAt,
+    Expression<DateTime>? expiresAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (cacheKey != null) 'cache_key': cacheKey,
+      if (providerId != null) 'provider_id': providerId,
+      if (requestUrl != null) 'request_url': requestUrl,
+      if (responseBody != null) 'response_body': responseBody,
+      if (statusCode != null) 'status_code': statusCode,
+      if (cachedAt != null) 'cached_at': cachedAt,
+      if (expiresAt != null) 'expires_at': expiresAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ProviderResponseCachesCompanion copyWith({
+    Value<String>? cacheKey,
+    Value<String>? providerId,
+    Value<String>? requestUrl,
+    Value<String>? responseBody,
+    Value<int>? statusCode,
+    Value<DateTime>? cachedAt,
+    Value<DateTime?>? expiresAt,
+    Value<int>? rowid,
+  }) {
+    return ProviderResponseCachesCompanion(
+      cacheKey: cacheKey ?? this.cacheKey,
+      providerId: providerId ?? this.providerId,
+      requestUrl: requestUrl ?? this.requestUrl,
+      responseBody: responseBody ?? this.responseBody,
+      statusCode: statusCode ?? this.statusCode,
+      cachedAt: cachedAt ?? this.cachedAt,
+      expiresAt: expiresAt ?? this.expiresAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (cacheKey.present) {
+      map['cache_key'] = Variable<String>(cacheKey.value);
+    }
+    if (providerId.present) {
+      map['provider_id'] = Variable<String>(providerId.value);
+    }
+    if (requestUrl.present) {
+      map['request_url'] = Variable<String>(requestUrl.value);
+    }
+    if (responseBody.present) {
+      map['response_body'] = Variable<String>(responseBody.value);
+    }
+    if (statusCode.present) {
+      map['status_code'] = Variable<int>(statusCode.value);
+    }
+    if (cachedAt.present) {
+      map['cached_at'] = Variable<DateTime>(cachedAt.value);
+    }
+    if (expiresAt.present) {
+      map['expires_at'] = Variable<DateTime>(expiresAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ProviderResponseCachesCompanion(')
+          ..write('cacheKey: $cacheKey, ')
+          ..write('providerId: $providerId, ')
+          ..write('requestUrl: $requestUrl, ')
+          ..write('responseBody: $responseBody, ')
+          ..write('statusCode: $statusCode, ')
+          ..write('cachedAt: $cachedAt, ')
+          ..write('expiresAt: $expiresAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $AppMetasTable appMetas = $AppMetasTable(this);
   late final $JobRecordsTable jobRecords = $JobRecordsTable(this);
   late final $SongRecordsTable songRecords = $SongRecordsTable(this);
+  late final $ProviderResponseCachesTable providerResponseCaches =
+      $ProviderResponseCachesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1618,6 +2105,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     appMetas,
     jobRecords,
     songRecords,
+    providerResponseCaches,
   ];
 }
 
@@ -2404,6 +2892,271 @@ typedef $$SongRecordsTableProcessedTableManager =
       SongRecord,
       PrefetchHooks Function()
     >;
+typedef $$ProviderResponseCachesTableCreateCompanionBuilder =
+    ProviderResponseCachesCompanion Function({
+      required String cacheKey,
+      required String providerId,
+      required String requestUrl,
+      required String responseBody,
+      required int statusCode,
+      required DateTime cachedAt,
+      Value<DateTime?> expiresAt,
+      Value<int> rowid,
+    });
+typedef $$ProviderResponseCachesTableUpdateCompanionBuilder =
+    ProviderResponseCachesCompanion Function({
+      Value<String> cacheKey,
+      Value<String> providerId,
+      Value<String> requestUrl,
+      Value<String> responseBody,
+      Value<int> statusCode,
+      Value<DateTime> cachedAt,
+      Value<DateTime?> expiresAt,
+      Value<int> rowid,
+    });
+
+class $$ProviderResponseCachesTableFilterComposer
+    extends Composer<_$AppDatabase, $ProviderResponseCachesTable> {
+  $$ProviderResponseCachesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get cacheKey => $composableBuilder(
+    column: $table.cacheKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestUrl => $composableBuilder(
+    column: $table.requestUrl,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get responseBody => $composableBuilder(
+    column: $table.responseBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get statusCode => $composableBuilder(
+    column: $table.statusCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ProviderResponseCachesTableOrderingComposer
+    extends Composer<_$AppDatabase, $ProviderResponseCachesTable> {
+  $$ProviderResponseCachesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get cacheKey => $composableBuilder(
+    column: $table.cacheKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestUrl => $composableBuilder(
+    column: $table.requestUrl,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get responseBody => $composableBuilder(
+    column: $table.responseBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get statusCode => $composableBuilder(
+    column: $table.statusCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get cachedAt => $composableBuilder(
+    column: $table.cachedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get expiresAt => $composableBuilder(
+    column: $table.expiresAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ProviderResponseCachesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ProviderResponseCachesTable> {
+  $$ProviderResponseCachesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get cacheKey =>
+      $composableBuilder(column: $table.cacheKey, builder: (column) => column);
+
+  GeneratedColumn<String> get providerId => $composableBuilder(
+    column: $table.providerId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get requestUrl => $composableBuilder(
+    column: $table.requestUrl,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get responseBody => $composableBuilder(
+    column: $table.responseBody,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get statusCode => $composableBuilder(
+    column: $table.statusCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get cachedAt =>
+      $composableBuilder(column: $table.cachedAt, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get expiresAt =>
+      $composableBuilder(column: $table.expiresAt, builder: (column) => column);
+}
+
+class $$ProviderResponseCachesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ProviderResponseCachesTable,
+          ProviderResponseCache,
+          $$ProviderResponseCachesTableFilterComposer,
+          $$ProviderResponseCachesTableOrderingComposer,
+          $$ProviderResponseCachesTableAnnotationComposer,
+          $$ProviderResponseCachesTableCreateCompanionBuilder,
+          $$ProviderResponseCachesTableUpdateCompanionBuilder,
+          (
+            ProviderResponseCache,
+            BaseReferences<
+              _$AppDatabase,
+              $ProviderResponseCachesTable,
+              ProviderResponseCache
+            >,
+          ),
+          ProviderResponseCache,
+          PrefetchHooks Function()
+        > {
+  $$ProviderResponseCachesTableTableManager(
+    _$AppDatabase db,
+    $ProviderResponseCachesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ProviderResponseCachesTableFilterComposer(
+                $db: db,
+                $table: table,
+              ),
+          createOrderingComposer: () =>
+              $$ProviderResponseCachesTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$ProviderResponseCachesTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> cacheKey = const Value.absent(),
+                Value<String> providerId = const Value.absent(),
+                Value<String> requestUrl = const Value.absent(),
+                Value<String> responseBody = const Value.absent(),
+                Value<int> statusCode = const Value.absent(),
+                Value<DateTime> cachedAt = const Value.absent(),
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProviderResponseCachesCompanion(
+                cacheKey: cacheKey,
+                providerId: providerId,
+                requestUrl: requestUrl,
+                responseBody: responseBody,
+                statusCode: statusCode,
+                cachedAt: cachedAt,
+                expiresAt: expiresAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String cacheKey,
+                required String providerId,
+                required String requestUrl,
+                required String responseBody,
+                required int statusCode,
+                required DateTime cachedAt,
+                Value<DateTime?> expiresAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ProviderResponseCachesCompanion.insert(
+                cacheKey: cacheKey,
+                providerId: providerId,
+                requestUrl: requestUrl,
+                responseBody: responseBody,
+                statusCode: statusCode,
+                cachedAt: cachedAt,
+                expiresAt: expiresAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ProviderResponseCachesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ProviderResponseCachesTable,
+      ProviderResponseCache,
+      $$ProviderResponseCachesTableFilterComposer,
+      $$ProviderResponseCachesTableOrderingComposer,
+      $$ProviderResponseCachesTableAnnotationComposer,
+      $$ProviderResponseCachesTableCreateCompanionBuilder,
+      $$ProviderResponseCachesTableUpdateCompanionBuilder,
+      (
+        ProviderResponseCache,
+        BaseReferences<
+          _$AppDatabase,
+          $ProviderResponseCachesTable,
+          ProviderResponseCache
+        >,
+      ),
+      ProviderResponseCache,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -2414,4 +3167,9 @@ class $AppDatabaseManager {
       $$JobRecordsTableTableManager(_db, _db.jobRecords);
   $$SongRecordsTableTableManager get songRecords =>
       $$SongRecordsTableTableManager(_db, _db.songRecords);
+  $$ProviderResponseCachesTableTableManager get providerResponseCaches =>
+      $$ProviderResponseCachesTableTableManager(
+        _db,
+        _db.providerResponseCaches,
+      );
 }

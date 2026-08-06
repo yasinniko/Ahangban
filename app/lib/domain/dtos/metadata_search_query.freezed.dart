@@ -14,7 +14,9 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$MetadataSearchQuery {
 
- String? get title; String? get artistName; String? get albumTitle; String? get acoustId; String? get filePath; int get limit;
+ String? get title; String? get artistName; String? get albumTitle; String? get acoustId; String? get filePath;/// Chromaprint fingerprint string (never the audio bytes).
+ String? get fingerprint;/// Track duration in whole seconds (AcoustID).
+ int? get durationSecs; int get limit;
 /// Create a copy of MetadataSearchQuery
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +27,16 @@ $MetadataSearchQueryCopyWith<MetadataSearchQuery> get copyWith => _$MetadataSear
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MetadataSearchQuery&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.acoustId, acoustId) || other.acoustId == acoustId)&&(identical(other.filePath, filePath) || other.filePath == filePath)&&(identical(other.limit, limit) || other.limit == limit));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MetadataSearchQuery&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.acoustId, acoustId) || other.acoustId == acoustId)&&(identical(other.filePath, filePath) || other.filePath == filePath)&&(identical(other.fingerprint, fingerprint) || other.fingerprint == fingerprint)&&(identical(other.durationSecs, durationSecs) || other.durationSecs == durationSecs)&&(identical(other.limit, limit) || other.limit == limit));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,title,artistName,albumTitle,acoustId,filePath,limit);
+int get hashCode => Object.hash(runtimeType,title,artistName,albumTitle,acoustId,filePath,fingerprint,durationSecs,limit);
 
 @override
 String toString() {
-  return 'MetadataSearchQuery(title: $title, artistName: $artistName, albumTitle: $albumTitle, acoustId: $acoustId, filePath: $filePath, limit: $limit)';
+  return 'MetadataSearchQuery(title: $title, artistName: $artistName, albumTitle: $albumTitle, acoustId: $acoustId, filePath: $filePath, fingerprint: $fingerprint, durationSecs: $durationSecs, limit: $limit)';
 }
 
 
@@ -45,7 +47,7 @@ abstract mixin class $MetadataSearchQueryCopyWith<$Res>  {
   factory $MetadataSearchQueryCopyWith(MetadataSearchQuery value, $Res Function(MetadataSearchQuery) _then) = _$MetadataSearchQueryCopyWithImpl;
 @useResult
 $Res call({
- String? title, String? artistName, String? albumTitle, String? acoustId, String? filePath, int limit
+ String? title, String? artistName, String? albumTitle, String? acoustId, String? filePath, String? fingerprint, int? durationSecs, int limit
 });
 
 
@@ -62,14 +64,16 @@ class _$MetadataSearchQueryCopyWithImpl<$Res>
 
 /// Create a copy of MetadataSearchQuery
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? acoustId = freezed,Object? filePath = freezed,Object? limit = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? acoustId = freezed,Object? filePath = freezed,Object? fingerprint = freezed,Object? durationSecs = freezed,Object? limit = null,}) {
   return _then(_self.copyWith(
 title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,artistName: freezed == artistName ? _self.artistName : artistName // ignore: cast_nullable_to_non_nullable
 as String?,albumTitle: freezed == albumTitle ? _self.albumTitle : albumTitle // ignore: cast_nullable_to_non_nullable
 as String?,acoustId: freezed == acoustId ? _self.acoustId : acoustId // ignore: cast_nullable_to_non_nullable
 as String?,filePath: freezed == filePath ? _self.filePath : filePath // ignore: cast_nullable_to_non_nullable
-as String?,limit: null == limit ? _self.limit : limit // ignore: cast_nullable_to_non_nullable
+as String?,fingerprint: freezed == fingerprint ? _self.fingerprint : fingerprint // ignore: cast_nullable_to_non_nullable
+as String?,durationSecs: freezed == durationSecs ? _self.durationSecs : durationSecs // ignore: cast_nullable_to_non_nullable
+as int?,limit: null == limit ? _self.limit : limit // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }
@@ -155,10 +159,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? title,  String? artistName,  String? albumTitle,  String? acoustId,  String? filePath,  int limit)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String? title,  String? artistName,  String? albumTitle,  String? acoustId,  String? filePath,  String? fingerprint,  int? durationSecs,  int limit)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MetadataSearchQuery() when $default != null:
-return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_that.filePath,_that.limit);case _:
+return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_that.filePath,_that.fingerprint,_that.durationSecs,_that.limit);case _:
   return orElse();
 
 }
@@ -176,10 +180,10 @@ return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? title,  String? artistName,  String? albumTitle,  String? acoustId,  String? filePath,  int limit)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String? title,  String? artistName,  String? albumTitle,  String? acoustId,  String? filePath,  String? fingerprint,  int? durationSecs,  int limit)  $default,) {final _that = this;
 switch (_that) {
 case _MetadataSearchQuery():
-return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_that.filePath,_that.limit);case _:
+return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_that.filePath,_that.fingerprint,_that.durationSecs,_that.limit);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -196,10 +200,10 @@ return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_th
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? title,  String? artistName,  String? albumTitle,  String? acoustId,  String? filePath,  int limit)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String? title,  String? artistName,  String? albumTitle,  String? acoustId,  String? filePath,  String? fingerprint,  int? durationSecs,  int limit)?  $default,) {final _that = this;
 switch (_that) {
 case _MetadataSearchQuery() when $default != null:
-return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_that.filePath,_that.limit);case _:
+return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_that.filePath,_that.fingerprint,_that.durationSecs,_that.limit);case _:
   return null;
 
 }
@@ -211,7 +215,7 @@ return $default(_that.title,_that.artistName,_that.albumTitle,_that.acoustId,_th
 
 
 class _MetadataSearchQuery implements MetadataSearchQuery {
-  const _MetadataSearchQuery({this.title, this.artistName, this.albumTitle, this.acoustId, this.filePath, this.limit = 20});
+  const _MetadataSearchQuery({this.title, this.artistName, this.albumTitle, this.acoustId, this.filePath, this.fingerprint, this.durationSecs, this.limit = 20});
   
 
 @override final  String? title;
@@ -219,6 +223,10 @@ class _MetadataSearchQuery implements MetadataSearchQuery {
 @override final  String? albumTitle;
 @override final  String? acoustId;
 @override final  String? filePath;
+/// Chromaprint fingerprint string (never the audio bytes).
+@override final  String? fingerprint;
+/// Track duration in whole seconds (AcoustID).
+@override final  int? durationSecs;
 @override@JsonKey() final  int limit;
 
 /// Create a copy of MetadataSearchQuery
@@ -231,16 +239,16 @@ _$MetadataSearchQueryCopyWith<_MetadataSearchQuery> get copyWith => __$MetadataS
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MetadataSearchQuery&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.acoustId, acoustId) || other.acoustId == acoustId)&&(identical(other.filePath, filePath) || other.filePath == filePath)&&(identical(other.limit, limit) || other.limit == limit));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MetadataSearchQuery&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.acoustId, acoustId) || other.acoustId == acoustId)&&(identical(other.filePath, filePath) || other.filePath == filePath)&&(identical(other.fingerprint, fingerprint) || other.fingerprint == fingerprint)&&(identical(other.durationSecs, durationSecs) || other.durationSecs == durationSecs)&&(identical(other.limit, limit) || other.limit == limit));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,title,artistName,albumTitle,acoustId,filePath,limit);
+int get hashCode => Object.hash(runtimeType,title,artistName,albumTitle,acoustId,filePath,fingerprint,durationSecs,limit);
 
 @override
 String toString() {
-  return 'MetadataSearchQuery(title: $title, artistName: $artistName, albumTitle: $albumTitle, acoustId: $acoustId, filePath: $filePath, limit: $limit)';
+  return 'MetadataSearchQuery(title: $title, artistName: $artistName, albumTitle: $albumTitle, acoustId: $acoustId, filePath: $filePath, fingerprint: $fingerprint, durationSecs: $durationSecs, limit: $limit)';
 }
 
 
@@ -251,7 +259,7 @@ abstract mixin class _$MetadataSearchQueryCopyWith<$Res> implements $MetadataSea
   factory _$MetadataSearchQueryCopyWith(_MetadataSearchQuery value, $Res Function(_MetadataSearchQuery) _then) = __$MetadataSearchQueryCopyWithImpl;
 @override @useResult
 $Res call({
- String? title, String? artistName, String? albumTitle, String? acoustId, String? filePath, int limit
+ String? title, String? artistName, String? albumTitle, String? acoustId, String? filePath, String? fingerprint, int? durationSecs, int limit
 });
 
 
@@ -268,14 +276,16 @@ class __$MetadataSearchQueryCopyWithImpl<$Res>
 
 /// Create a copy of MetadataSearchQuery
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? acoustId = freezed,Object? filePath = freezed,Object? limit = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? acoustId = freezed,Object? filePath = freezed,Object? fingerprint = freezed,Object? durationSecs = freezed,Object? limit = null,}) {
   return _then(_MetadataSearchQuery(
 title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String?,artistName: freezed == artistName ? _self.artistName : artistName // ignore: cast_nullable_to_non_nullable
 as String?,albumTitle: freezed == albumTitle ? _self.albumTitle : albumTitle // ignore: cast_nullable_to_non_nullable
 as String?,acoustId: freezed == acoustId ? _self.acoustId : acoustId // ignore: cast_nullable_to_non_nullable
 as String?,filePath: freezed == filePath ? _self.filePath : filePath // ignore: cast_nullable_to_non_nullable
-as String?,limit: null == limit ? _self.limit : limit // ignore: cast_nullable_to_non_nullable
+as String?,fingerprint: freezed == fingerprint ? _self.fingerprint : fingerprint // ignore: cast_nullable_to_non_nullable
+as String?,durationSecs: freezed == durationSecs ? _self.durationSecs : durationSecs // ignore: cast_nullable_to_non_nullable
+as int?,limit: null == limit ? _self.limit : limit // ignore: cast_nullable_to_non_nullable
 as int,
   ));
 }

@@ -10,6 +10,10 @@ abstract class MetadataSearchQuery with _$MetadataSearchQuery {
     String? albumTitle,
     String? acoustId,
     String? filePath,
+    /// Chromaprint fingerprint string (never the audio bytes).
+    String? fingerprint,
+    /// Track duration in whole seconds (AcoustID).
+    int? durationSecs,
     @Default(20) int limit,
   }) = _MetadataSearchQuery;
 }

@@ -51,7 +51,21 @@ class SongRecords extends Table {
   Set<Column> get primaryKey => {id};
 }
 
-@DriftDatabase(tables: [AppMetas, JobRecords, SongRecords])
+/// Offline-first HTTP response cache for provider APIs.
+class ProviderResponseCaches extends Table {
+  TextColumn get cacheKey => text()();
+  TextColumn get providerId => text()();
+  TextColumn get requestUrl => text()();
+  TextColumn get responseBody => text()();
+  IntColumn get statusCode => integer()();
+  DateTimeColumn get cachedAt => dateTime()();
+  DateTimeColumn get expiresAt => dateTime().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {cacheKey};
+}
+
+@DriftDatabase(tables: [AppMetas, JobRecords, SongRecords, ProviderResponseCaches])
 @lazySingleton
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -60,7 +74,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -73,6 +87,9 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 3) {
             await m.createTable(songRecords);
+          }
+          if (from < 4) {
+            await m.createTable(providerResponseCaches);
           }
         },
       );

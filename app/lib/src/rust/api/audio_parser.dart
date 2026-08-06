@@ -6,8 +6,50 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
+// These functions are ignored because they are not marked as `pub`: `chroma_fingerprint_from_pcm`, `find_wav_data_chunk`, `fingerprint_file`, `fingerprint_wav`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
+
 /// Day-1 audio parsing probe for Phase 1 foundation.
-///
-/// Real metadata parsing will be implemented in later phases.
 String parseAudioProbe({required String path}) =>
     RustLib.instance.api.crateApiAudioParserParseAudioProbe(path: path);
+
+/// Generate an acoustic fingerprint for [path] without uploading audio.
+///
+/// Supported foundation formats: uncompressed WAV (PCM). Other containers
+/// return an error so callers can fall back to metadata-only matching.
+AcousticFingerprintResult generateAcousticFingerprint({required String path}) =>
+    RustLib.instance.api.crateApiAudioParserGenerateAcousticFingerprint(
+      path: path,
+    );
+
+/// Chromaprint-style acoustic fingerprint generated **locally**.
+///
+/// The audio file never leaves the device. Only the compact fingerprint string
+/// (and duration) are returned for AcoustID lookups.
+class AcousticFingerprintResult {
+  final String fingerprint;
+  final double durationSecs;
+
+  /// `chromaprint_lite` — pure-Rust chroma energy fingerprint suitable for
+  /// local matching / AcoustID submission once wired with a full decoder.
+  final String algorithm;
+
+  const AcousticFingerprintResult({
+    required this.fingerprint,
+    required this.durationSecs,
+    required this.algorithm,
+  });
+
+  @override
+  int get hashCode =>
+      fingerprint.hashCode ^ durationSecs.hashCode ^ algorithm.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AcousticFingerprintResult &&
+          runtimeType == other.runtimeType &&
+          fingerprint == other.fingerprint &&
+          durationSecs == other.durationSecs &&
+          algorithm == other.algorithm;
+}

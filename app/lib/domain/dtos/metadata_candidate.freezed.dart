@@ -14,7 +14,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$MetadataCandidate {
 
- String get providerId; String? get title; String? get artistName; String? get albumTitle; int? get year; int? get trackNumber; String? get genre; String? get artworkUrl; ConfidenceScore get confidence;
+ String get providerId; String? get title; String? get artistName; String? get albumTitle; int? get year; int? get trackNumber; String? get genre; String? get artworkUrl; String? get externalId; ConfidenceScore get confidence;
 /// Create a copy of MetadataCandidate
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +25,16 @@ $MetadataCandidateCopyWith<MetadataCandidate> get copyWith => _$MetadataCandidat
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is MetadataCandidate&&(identical(other.providerId, providerId) || other.providerId == providerId)&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.year, year) || other.year == year)&&(identical(other.trackNumber, trackNumber) || other.trackNumber == trackNumber)&&(identical(other.genre, genre) || other.genre == genre)&&(identical(other.artworkUrl, artworkUrl) || other.artworkUrl == artworkUrl)&&(identical(other.confidence, confidence) || other.confidence == confidence));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is MetadataCandidate&&(identical(other.providerId, providerId) || other.providerId == providerId)&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.year, year) || other.year == year)&&(identical(other.trackNumber, trackNumber) || other.trackNumber == trackNumber)&&(identical(other.genre, genre) || other.genre == genre)&&(identical(other.artworkUrl, artworkUrl) || other.artworkUrl == artworkUrl)&&(identical(other.externalId, externalId) || other.externalId == externalId)&&(identical(other.confidence, confidence) || other.confidence == confidence));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,providerId,title,artistName,albumTitle,year,trackNumber,genre,artworkUrl,confidence);
+int get hashCode => Object.hash(runtimeType,providerId,title,artistName,albumTitle,year,trackNumber,genre,artworkUrl,externalId,confidence);
 
 @override
 String toString() {
-  return 'MetadataCandidate(providerId: $providerId, title: $title, artistName: $artistName, albumTitle: $albumTitle, year: $year, trackNumber: $trackNumber, genre: $genre, artworkUrl: $artworkUrl, confidence: $confidence)';
+  return 'MetadataCandidate(providerId: $providerId, title: $title, artistName: $artistName, albumTitle: $albumTitle, year: $year, trackNumber: $trackNumber, genre: $genre, artworkUrl: $artworkUrl, externalId: $externalId, confidence: $confidence)';
 }
 
 
@@ -45,7 +45,7 @@ abstract mixin class $MetadataCandidateCopyWith<$Res>  {
   factory $MetadataCandidateCopyWith(MetadataCandidate value, $Res Function(MetadataCandidate) _then) = _$MetadataCandidateCopyWithImpl;
 @useResult
 $Res call({
- String providerId, String? title, String? artistName, String? albumTitle, int? year, int? trackNumber, String? genre, String? artworkUrl, ConfidenceScore confidence
+ String providerId, String? title, String? artistName, String? albumTitle, int? year, int? trackNumber, String? genre, String? artworkUrl, String? externalId, ConfidenceScore confidence
 });
 
 
@@ -62,7 +62,7 @@ class _$MetadataCandidateCopyWithImpl<$Res>
 
 /// Create a copy of MetadataCandidate
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? providerId = null,Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? year = freezed,Object? trackNumber = freezed,Object? genre = freezed,Object? artworkUrl = freezed,Object? confidence = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? providerId = null,Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? year = freezed,Object? trackNumber = freezed,Object? genre = freezed,Object? artworkUrl = freezed,Object? externalId = freezed,Object? confidence = null,}) {
   return _then(_self.copyWith(
 providerId: null == providerId ? _self.providerId : providerId // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -72,6 +72,7 @@ as String?,year: freezed == year ? _self.year : year // ignore: cast_nullable_to
 as int?,trackNumber: freezed == trackNumber ? _self.trackNumber : trackNumber // ignore: cast_nullable_to_non_nullable
 as int?,genre: freezed == genre ? _self.genre : genre // ignore: cast_nullable_to_non_nullable
 as String?,artworkUrl: freezed == artworkUrl ? _self.artworkUrl : artworkUrl // ignore: cast_nullable_to_non_nullable
+as String?,externalId: freezed == externalId ? _self.externalId : externalId // ignore: cast_nullable_to_non_nullable
 as String?,confidence: null == confidence ? _self.confidence : confidence // ignore: cast_nullable_to_non_nullable
 as ConfidenceScore,
   ));
@@ -167,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String providerId,  String? title,  String? artistName,  String? albumTitle,  int? year,  int? trackNumber,  String? genre,  String? artworkUrl,  ConfidenceScore confidence)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String providerId,  String? title,  String? artistName,  String? albumTitle,  int? year,  int? trackNumber,  String? genre,  String? artworkUrl,  String? externalId,  ConfidenceScore confidence)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _MetadataCandidate() when $default != null:
-return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_that.year,_that.trackNumber,_that.genre,_that.artworkUrl,_that.confidence);case _:
+return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_that.year,_that.trackNumber,_that.genre,_that.artworkUrl,_that.externalId,_that.confidence);case _:
   return orElse();
 
 }
@@ -188,10 +189,10 @@ return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String providerId,  String? title,  String? artistName,  String? albumTitle,  int? year,  int? trackNumber,  String? genre,  String? artworkUrl,  ConfidenceScore confidence)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String providerId,  String? title,  String? artistName,  String? albumTitle,  int? year,  int? trackNumber,  String? genre,  String? artworkUrl,  String? externalId,  ConfidenceScore confidence)  $default,) {final _that = this;
 switch (_that) {
 case _MetadataCandidate():
-return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_that.year,_that.trackNumber,_that.genre,_that.artworkUrl,_that.confidence);case _:
+return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_that.year,_that.trackNumber,_that.genre,_that.artworkUrl,_that.externalId,_that.confidence);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -208,10 +209,10 @@ return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String providerId,  String? title,  String? artistName,  String? albumTitle,  int? year,  int? trackNumber,  String? genre,  String? artworkUrl,  ConfidenceScore confidence)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String providerId,  String? title,  String? artistName,  String? albumTitle,  int? year,  int? trackNumber,  String? genre,  String? artworkUrl,  String? externalId,  ConfidenceScore confidence)?  $default,) {final _that = this;
 switch (_that) {
 case _MetadataCandidate() when $default != null:
-return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_that.year,_that.trackNumber,_that.genre,_that.artworkUrl,_that.confidence);case _:
+return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_that.year,_that.trackNumber,_that.genre,_that.artworkUrl,_that.externalId,_that.confidence);case _:
   return null;
 
 }
@@ -223,7 +224,7 @@ return $default(_that.providerId,_that.title,_that.artistName,_that.albumTitle,_
 
 
 class _MetadataCandidate implements MetadataCandidate {
-  const _MetadataCandidate({required this.providerId, this.title, this.artistName, this.albumTitle, this.year, this.trackNumber, this.genre, this.artworkUrl, required this.confidence});
+  const _MetadataCandidate({required this.providerId, this.title, this.artistName, this.albumTitle, this.year, this.trackNumber, this.genre, this.artworkUrl, this.externalId, required this.confidence});
   
 
 @override final  String providerId;
@@ -234,6 +235,7 @@ class _MetadataCandidate implements MetadataCandidate {
 @override final  int? trackNumber;
 @override final  String? genre;
 @override final  String? artworkUrl;
+@override final  String? externalId;
 @override final  ConfidenceScore confidence;
 
 /// Create a copy of MetadataCandidate
@@ -246,16 +248,16 @@ _$MetadataCandidateCopyWith<_MetadataCandidate> get copyWith => __$MetadataCandi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MetadataCandidate&&(identical(other.providerId, providerId) || other.providerId == providerId)&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.year, year) || other.year == year)&&(identical(other.trackNumber, trackNumber) || other.trackNumber == trackNumber)&&(identical(other.genre, genre) || other.genre == genre)&&(identical(other.artworkUrl, artworkUrl) || other.artworkUrl == artworkUrl)&&(identical(other.confidence, confidence) || other.confidence == confidence));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _MetadataCandidate&&(identical(other.providerId, providerId) || other.providerId == providerId)&&(identical(other.title, title) || other.title == title)&&(identical(other.artistName, artistName) || other.artistName == artistName)&&(identical(other.albumTitle, albumTitle) || other.albumTitle == albumTitle)&&(identical(other.year, year) || other.year == year)&&(identical(other.trackNumber, trackNumber) || other.trackNumber == trackNumber)&&(identical(other.genre, genre) || other.genre == genre)&&(identical(other.artworkUrl, artworkUrl) || other.artworkUrl == artworkUrl)&&(identical(other.externalId, externalId) || other.externalId == externalId)&&(identical(other.confidence, confidence) || other.confidence == confidence));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,providerId,title,artistName,albumTitle,year,trackNumber,genre,artworkUrl,confidence);
+int get hashCode => Object.hash(runtimeType,providerId,title,artistName,albumTitle,year,trackNumber,genre,artworkUrl,externalId,confidence);
 
 @override
 String toString() {
-  return 'MetadataCandidate(providerId: $providerId, title: $title, artistName: $artistName, albumTitle: $albumTitle, year: $year, trackNumber: $trackNumber, genre: $genre, artworkUrl: $artworkUrl, confidence: $confidence)';
+  return 'MetadataCandidate(providerId: $providerId, title: $title, artistName: $artistName, albumTitle: $albumTitle, year: $year, trackNumber: $trackNumber, genre: $genre, artworkUrl: $artworkUrl, externalId: $externalId, confidence: $confidence)';
 }
 
 
@@ -266,7 +268,7 @@ abstract mixin class _$MetadataCandidateCopyWith<$Res> implements $MetadataCandi
   factory _$MetadataCandidateCopyWith(_MetadataCandidate value, $Res Function(_MetadataCandidate) _then) = __$MetadataCandidateCopyWithImpl;
 @override @useResult
 $Res call({
- String providerId, String? title, String? artistName, String? albumTitle, int? year, int? trackNumber, String? genre, String? artworkUrl, ConfidenceScore confidence
+ String providerId, String? title, String? artistName, String? albumTitle, int? year, int? trackNumber, String? genre, String? artworkUrl, String? externalId, ConfidenceScore confidence
 });
 
 
@@ -283,7 +285,7 @@ class __$MetadataCandidateCopyWithImpl<$Res>
 
 /// Create a copy of MetadataCandidate
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? providerId = null,Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? year = freezed,Object? trackNumber = freezed,Object? genre = freezed,Object? artworkUrl = freezed,Object? confidence = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? providerId = null,Object? title = freezed,Object? artistName = freezed,Object? albumTitle = freezed,Object? year = freezed,Object? trackNumber = freezed,Object? genre = freezed,Object? artworkUrl = freezed,Object? externalId = freezed,Object? confidence = null,}) {
   return _then(_MetadataCandidate(
 providerId: null == providerId ? _self.providerId : providerId // ignore: cast_nullable_to_non_nullable
 as String,title: freezed == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
@@ -293,6 +295,7 @@ as String?,year: freezed == year ? _self.year : year // ignore: cast_nullable_to
 as int?,trackNumber: freezed == trackNumber ? _self.trackNumber : trackNumber // ignore: cast_nullable_to_non_nullable
 as int?,genre: freezed == genre ? _self.genre : genre // ignore: cast_nullable_to_non_nullable
 as String?,artworkUrl: freezed == artworkUrl ? _self.artworkUrl : artworkUrl // ignore: cast_nullable_to_non_nullable
+as String?,externalId: freezed == externalId ? _self.externalId : externalId // ignore: cast_nullable_to_non_nullable
 as String?,confidence: null == confidence ? _self.confidence : confidence // ignore: cast_nullable_to_non_nullable
 as ConfidenceScore,
   ));

@@ -12,14 +12,23 @@
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
+import '../application/enrich_metadata_use_case.dart' as _i993;
 import '../application/scan_and_enqueue_use_case.dart' as _i970;
 import '../bootstrap/bootstrap.dart' as _i944;
+import '../core/config/provider_secrets.dart' as _i185;
 import '../core/logging/app_logger.dart' as _i412;
 import '../data/job_queue/drift_job_queue_repository.dart' as _i124;
 import '../data/job_queue/job_executor.dart' as _i365;
 import '../data/library/drift_music_library_repository.dart' as _i834;
+import '../data/network/api_rate_limiter.dart' as _i94;
+import '../data/network/provider_http_client.dart' as _i1032;
+import '../data/network/provider_response_cache_store.dart' as _i732;
+import '../data/plugins/acoustid_plugin.dart' as _i643;
+import '../data/plugins/metadata_plugin_registry.dart' as _i405;
+import '../data/plugins/musicbrainz_plugin.dart' as _i16;
 import '../data/scanner/local_directory_scanner.dart' as _i543;
 import '../db/app_database.dart' as _i951;
+import '../domain/plugins/i_metadata_provider_plugin.dart' as _i513;
 import '../domain/repositories/i_job_queue_repository.dart' as _i854;
 import '../domain/repositories/i_music_library_repository.dart' as _i294;
 
@@ -30,10 +39,24 @@ extension GetItInjectableX on _i174.GetIt {
     _i526.EnvironmentFilter? environmentFilter,
   }) {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
+    gh.lazySingleton<_i185.ProviderSecrets>(
+      () => const _i185.ProviderSecrets(),
+    );
+    gh.lazySingleton<_i94.ApiRateLimiter>(() => _i94.ApiRateLimiter());
     gh.lazySingleton<_i951.AppDatabase>(() => _i951.AppDatabase());
     gh.lazySingleton<_i412.AppLogger>(() => _i412.AppLoggerImpl());
     gh.lazySingleton<_i543.LocalDirectoryScanner>(
       () => _i543.LocalDirectoryScanner(gh<_i412.AppLogger>()),
+    );
+    gh.lazySingleton<_i732.ProviderResponseCacheStore>(
+      () => _i732.ProviderResponseCacheStore(gh<_i951.AppDatabase>()),
+    );
+    gh.lazySingleton<_i1032.ProviderHttpClient>(
+      () => _i1032.ProviderHttpClient(
+        gh<_i732.ProviderResponseCacheStore>(),
+        gh<_i94.ApiRateLimiter>(),
+        gh<_i412.AppLogger>(),
+      ),
     );
     gh.factory<_i944.BootstrapUseCase>(
       () => _i944.BootstrapUseCase(
@@ -60,9 +83,37 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i294.IMusicLibraryRepository>(),
       ),
     );
+    gh.lazySingleton<_i513.IMetadataProviderPlugin>(
+      () => _i16.MusicBrainzPlugin(
+        gh<_i1032.ProviderHttpClient>(),
+        gh<_i185.ProviderSecrets>(),
+      ),
+      instanceName: 'musicbrainz',
+    );
     gh.factory<_i970.ScanAndEnqueueUseCase>(
       () => _i970.ScanAndEnqueueUseCase(
         gh<_i543.LocalDirectoryScanner>(),
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+      ),
+    );
+    gh.lazySingleton<_i513.IMetadataProviderPlugin>(
+      () => _i643.AcoustIdPlugin(
+        gh<_i1032.ProviderHttpClient>(),
+        gh<_i185.ProviderSecrets>(),
+      ),
+      instanceName: 'acoustid',
+    );
+    gh.lazySingleton<_i405.MetadataPluginRegistry>(
+      () => _i405.MetadataPluginRegistry(
+        gh<_i513.IMetadataProviderPlugin>(instanceName: 'musicbrainz'),
+        gh<_i513.IMetadataProviderPlugin>(instanceName: 'acoustid'),
+      ),
+    );
+    gh.factory<_i993.EnrichMetadataUseCase>(
+      () => _i993.EnrichMetadataUseCase(
+        gh<_i294.IMusicLibraryRepository>(),
+        gh<_i405.MetadataPluginRegistry>(),
         gh<_i854.IJobQueueRepository>(),
         gh<_i412.AppLogger>(),
       ),

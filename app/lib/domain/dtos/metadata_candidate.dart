@@ -16,6 +16,7 @@ abstract class MetadataCandidate with _$MetadataCandidate {
     int? trackNumber,
     String? genre,
     String? artworkUrl,
+    String? externalId,
     required ConfidenceScore confidence,
   }) = _MetadataCandidate;
 }
