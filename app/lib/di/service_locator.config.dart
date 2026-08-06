@@ -12,9 +12,14 @@
 import 'package:get_it/get_it.dart' as _i174;
 import 'package:injectable/injectable.dart' as _i526;
 
+import '../application/scan_and_enqueue_use_case.dart' as _i970;
 import '../bootstrap/bootstrap.dart' as _i944;
 import '../core/logging/app_logger.dart' as _i412;
+import '../data/job_queue/drift_job_queue_repository.dart' as _i124;
+import '../data/job_queue/job_executor.dart' as _i365;
+import '../data/scanner/local_directory_scanner.dart' as _i543;
 import '../db/app_database.dart' as _i951;
+import '../domain/repositories/i_job_queue_repository.dart' as _i854;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -25,10 +30,32 @@ extension GetItInjectableX on _i174.GetIt {
     final gh = _i526.GetItHelper(this, environment, environmentFilter);
     gh.lazySingleton<_i951.AppDatabase>(() => _i951.AppDatabase());
     gh.lazySingleton<_i412.AppLogger>(() => _i412.AppLoggerImpl());
+    gh.lazySingleton<_i543.LocalDirectoryScanner>(
+      () => _i543.LocalDirectoryScanner(gh<_i412.AppLogger>()),
+    );
     gh.factory<_i944.BootstrapUseCase>(
       () => _i944.BootstrapUseCase(
         gh<_i412.AppLogger>(),
         gh<_i951.AppDatabase>(),
+      ),
+    );
+    gh.lazySingleton<_i854.IJobQueueRepository>(
+      () => _i124.DriftJobQueueRepository(
+        gh<_i951.AppDatabase>(),
+        gh<_i412.AppLogger>(),
+      ),
+    );
+    gh.factory<_i970.ScanAndEnqueueUseCase>(
+      () => _i970.ScanAndEnqueueUseCase(
+        gh<_i543.LocalDirectoryScanner>(),
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+      ),
+    );
+    gh.factory<_i365.JobExecutor>(
+      () => _i365.JobExecutor(
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
       ),
     );
     return this;

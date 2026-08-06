@@ -14,10 +14,25 @@ class AppMetas extends Table {
   TextColumn get value => text()();
 }
 
-/// Phase 1 foundation schema.
-///
-/// Domain tables will be introduced in later phases.
-@DriftDatabase(tables: [AppMetas])
+/// Persistent job queue table (survives crashes and app restarts).
+class JobRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get type => text()();
+  TextColumn get status => text()();
+  RealColumn get progress => real().withDefault(const Constant(0.0))();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+  DateTimeColumn get startedAt => dateTime().nullable()();
+  DateTimeColumn get completedAt => dateTime().nullable()();
+  TextColumn get errorMessage => text().nullable()();
+  /// JSON object encoded as text (string map for Phase 3).
+  TextColumn get payloadJson => text().withDefault(const Constant('{}'))();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+@DriftDatabase(tables: [AppMetas, JobRecords])
 @lazySingleton
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
@@ -26,7 +41,19 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onCreate: (Migrator m) async {
+          await m.createAll();
+        },
+        onUpgrade: (Migrator m, int from, int to) async {
+          if (from < 2) {
+            await m.createTable(jobRecords);
+          }
+        },
+      );
 }
 
 /// Strict requirement: Drift (SQLite) must run in a Background Isolate.

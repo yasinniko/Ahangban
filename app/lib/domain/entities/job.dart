@@ -8,6 +8,8 @@ enum JobType {
   fingerprintGeneration,
   artworkFetch,
   tagWrite,
+  /// Day-1 audio parse/fingerprint probe via flutter_rust_bridge.
+  audioParse,
 }
 
 enum JobStatus {
