@@ -8,6 +8,7 @@ import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
 import 'package:app/domain/repositories/i_music_library_repository.dart';
+import 'package:app/domain/repositories/i_tag_editor_repository.dart';
 import 'package:app/src/rust/api/audio_parser.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
@@ -29,6 +30,7 @@ class JobExecutor {
     this._executeUndo,
     this._analyzeIntegrity,
     this._detectDuplicates,
+    this._tagEditor,
   ) : _audioProbe = parseAudioProbe;
 
   /// Test constructor that injects a fake probe (avoids native Rust).
@@ -40,6 +42,7 @@ class JobExecutor {
     this._executeUndo,
     this._analyzeIntegrity,
     this._detectDuplicates,
+    this._tagEditor,
   });
 
   final IJobQueueRepository _jobQueue;
@@ -48,6 +51,7 @@ class JobExecutor {
   final ExecuteUndoUseCase? _executeUndo;
   final AnalyzeAudioIntegrityUseCase? _analyzeIntegrity;
   final DetectDuplicatesUseCase? _detectDuplicates;
+  final ITagEditorRepository? _tagEditor;
   final AudioProbeFn _audioProbe;
   final Uuid _uuid = const Uuid();
 
@@ -120,6 +124,8 @@ class JobExecutor {
             await _executeIntegrityScan(job);
           case JobType.duplicateDetection:
             await _executeDuplicateDetection(job);
+          case JobType.fileQuarantine:
+            await _executeFileQuarantine(job);
           default:
             throw UnimplementedFailure(
               'Job type ${job.type.name} is not executable yet',
@@ -164,6 +170,69 @@ class JobExecutor {
       (failure) => throw failure,
       (_) {},
     );
+
+    final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
+    progress.match(
+      (failure) => throw failure,
+      (_) {},
+    );
+  }
+
+  Future<void> _executeFileQuarantine(Job job) async {
+    final tagEditor = _tagEditor;
+    if (tagEditor == null) {
+      throw const UnimplementedFailure('ITagEditorRepository is not wired');
+    }
+    final source = job.payload['sourcePath'];
+    final destination = job.payload['destinationPath'];
+    if (source == null ||
+        source.isEmpty ||
+        destination == null ||
+        destination.isEmpty) {
+      throw const ValidationFailure(
+        'fileQuarantine requires sourcePath and destinationPath',
+      );
+    }
+
+    final moved = await tagEditor
+        .moveFile(sourcePath: source, destinationPath: destination)
+        .run();
+    moved.match(
+      (failure) => throw failure,
+      (_) {},
+    );
+
+    // Persist a paused undo snapshot so the user can restore.
+    final undo = UndoPayload(
+      operation: UndoOperation.move,
+      songId: job.payload['songId'] ?? 'unknown',
+      beforePath: source,
+      afterPath: destination,
+    );
+    final undoJob = Job(
+      id: _uuid.v4(),
+      type: JobType.undo,
+      status: JobStatus.paused,
+      createdAt: DateTime.now().toUtc(),
+      payload: undo.toJobPayload(),
+    );
+    final enqueued = await _jobQueue.enqueue(undoJob).run();
+    enqueued.match(
+      (failure) => throw failure,
+      (_) {},
+    );
+
+    final library = _library;
+    final songId = job.payload['songId'];
+    if (library != null && songId != null && songId.isNotEmpty) {
+      final existing = await library.getSongById(songId).run();
+      await existing.match(
+        (_) async {},
+        (song) async {
+          await library.upsertSong(song.copyWith(filePath: destination)).run();
+        },
+      );
+    }
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
     progress.match(

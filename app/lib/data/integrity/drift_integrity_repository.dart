@@ -108,19 +108,29 @@ class DriftIntegrityRepository implements IIntegrityRepository {
   }
 
   @override
-  AppTask<List<DuplicateGroup>> listDuplicateGroups({int limit = 200}) {
+  AppTask<List<DuplicateGroup>> listDuplicateGroups({int limit = 5000}) {
     return TaskEither.tryCatch(
       () async {
         final groups = await (_db.select(_db.duplicateGroupRecords)
               ..orderBy([(t) => OrderingTerm.desc(t.createdAt)])
               ..limit(limit))
             .get();
-        final result = <DuplicateGroup>[];
-        for (final g in groups) {
-          final members = await (_db.select(_db.duplicateGroupMemberRecords)
-                ..where((t) => t.groupId.equals(g.id)))
-              .get();
-          result.add(
+        if (groups.isEmpty) {
+          return const <DuplicateGroup>[];
+        }
+
+        // Batch-load members once (avoids N+1 for thousands of groups).
+        final groupIds = groups.map((g) => g.id).toList(growable: false);
+        final allMembers = await (_db.select(_db.duplicateGroupMemberRecords)
+              ..where((t) => t.groupId.isIn(groupIds)))
+            .get();
+        final membersByGroup = <String, List<DuplicateGroupMemberRecord>>{};
+        for (final m in allMembers) {
+          membersByGroup.putIfAbsent(m.groupId, () => []).add(m);
+        }
+
+        return [
+          for (final g in groups)
             DuplicateGroup(
               id: g.id,
               matchStrategy: DuplicateMatchStrategy.values.byName(
@@ -128,7 +138,7 @@ class DriftIntegrityRepository implements IIntegrityRepository {
               ),
               recommendedSongId: g.recommendedSongId,
               members: [
-                for (final m in members)
+                for (final m in membersByGroup[g.id] ?? const [])
                   DuplicateGroupMember(
                     songId: m.songId,
                     qualityScore: m.qualityScore,
@@ -138,9 +148,7 @@ class DriftIntegrityRepository implements IIntegrityRepository {
               createdAt: g.createdAt,
               updatedAt: g.updatedAt,
             ),
-          );
-        }
-        return result;
+        ];
       },
       _mapError,
     );
@@ -161,6 +169,72 @@ class DriftIntegrityRepository implements IIntegrityRepository {
   }
 
   @override
+  AppTask<Unit> removeDuplicateGroup(String groupId) {
+    return TaskEither.tryCatch(
+      () async {
+        await _db.transaction(() async {
+          await (_db.delete(_db.duplicateGroupMemberRecords)
+                ..where((t) => t.groupId.equals(groupId)))
+              .go();
+          await (_db.delete(_db.duplicateGroupRecords)
+                ..where((t) => t.id.equals(groupId)))
+              .go();
+        });
+        return unit;
+      },
+      _mapError,
+    );
+  }
+
+  @override
+  AppTask<DuplicateGroup> updateRecommendedKeep({
+    required String groupId,
+    required String keepSongId,
+  }) {
+    return TaskEither.tryCatch(
+      () async {
+        await _db.transaction(() async {
+          await (_db.update(_db.duplicateGroupRecords)
+                ..where((t) => t.id.equals(groupId)))
+              .write(
+            DuplicateGroupRecordsCompanion(
+              recommendedSongId: Value(keepSongId),
+              updatedAt: Value(DateTime.now().toUtc()),
+            ),
+          );
+          final members = await (_db.select(_db.duplicateGroupMemberRecords)
+                ..where((t) => t.groupId.equals(groupId)))
+              .get();
+          for (final m in members) {
+            await (_db.update(_db.duplicateGroupMemberRecords)
+                  ..where(
+                    (t) =>
+                        t.groupId.equals(groupId) & t.songId.equals(m.songId),
+                  ))
+                .write(
+              DuplicateGroupMemberRecordsCompanion(
+                isRecommended: Value(m.songId == keepSongId),
+              ),
+            );
+          }
+        });
+        final groups = await listDuplicateGroups(limit: 5000).run();
+        return groups.match(
+          (f) => throw f,
+          (list) {
+            final found = list.where((g) => g.id == groupId);
+            if (found.isEmpty) {
+              throw NotFoundFailure('Duplicate group not found: $groupId');
+            }
+            return found.first;
+          },
+        );
+      },
+      _mapError,
+    );
+  }
+
+  @override
   AppTask<CorruptedFileLog> logCorruption(CorruptedFileLog log) {
     return TaskEither.tryCatch(
       () async {
@@ -172,6 +246,7 @@ class DriftIntegrityRepository implements IIntegrityRepository {
                 reasonsJson: jsonEncode(log.reasons),
                 detectedAt: log.detectedAt,
                 inspectionJson: Value(log.inspectionJson),
+                ignored: Value(log.ignored),
               ),
             );
         _logger.debug('Corruption logged: ${log.filePath}');
@@ -182,14 +257,49 @@ class DriftIntegrityRepository implements IIntegrityRepository {
   }
 
   @override
-  AppTask<List<CorruptedFileLog>> listCorruptedFiles({int limit = 200}) {
+  AppTask<List<CorruptedFileLog>> listCorruptedFiles({
+    int limit = 5000,
+    bool includeIgnored = false,
+  }) {
     return TaskEither.tryCatch(
       () async {
-        final rows = await (_db.select(_db.corruptedFileRecords)
-              ..orderBy([(t) => OrderingTerm.desc(t.detectedAt)])
-              ..limit(limit))
-            .get();
+        final query = _db.select(_db.corruptedFileRecords)
+          ..orderBy([(t) => OrderingTerm.desc(t.detectedAt)])
+          ..limit(limit);
+        if (!includeIgnored) {
+          query.where((t) => t.ignored.equals(false));
+        }
+        final rows = await query.get();
         return rows.map(_corruptionFromRow).toList(growable: false);
+      },
+      _mapError,
+    );
+  }
+
+  @override
+  AppTask<Unit> ignoreCorruptedFile(String id) {
+    return TaskEither.tryCatch(
+      () async {
+        final updated = await (_db.update(_db.corruptedFileRecords)
+              ..where((t) => t.id.equals(id)))
+            .write(const CorruptedFileRecordsCompanion(ignored: Value(true)));
+        if (updated == 0) {
+          throw NotFoundFailure('Corrupted file log not found: $id');
+        }
+        return unit;
+      },
+      _mapError,
+    );
+  }
+
+  @override
+  AppTask<Unit> deleteCorruptedLog(String id) {
+    return TaskEither.tryCatch(
+      () async {
+        await (_db.delete(_db.corruptedFileRecords)
+              ..where((t) => t.id.equals(id)))
+            .go();
+        return unit;
       },
       _mapError,
     );
@@ -227,6 +337,7 @@ class DriftIntegrityRepository implements IIntegrityRepository {
       reasons: reasons,
       detectedAt: row.detectedAt,
       inspectionJson: row.inspectionJson,
+      ignored: row.ignored,
     );
   }
 

@@ -114,6 +114,7 @@ class CorruptedFileRecords extends Table {
   TextColumn get reasonsJson => text()();
   DateTimeColumn get detectedAt => dateTime()();
   TextColumn get inspectionJson => text().nullable()();
+  BoolColumn get ignored => boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {id};
@@ -139,7 +140,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -161,6 +162,9 @@ class AppDatabase extends _$AppDatabase {
             await m.createTable(duplicateGroupRecords);
             await m.createTable(duplicateGroupMemberRecords);
             await m.createTable(corruptedFileRecords);
+          }
+          if (from < 6) {
+            await m.addColumn(corruptedFileRecords, corruptedFileRecords.ignored);
           }
         },
       );

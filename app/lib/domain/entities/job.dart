@@ -20,6 +20,10 @@ enum JobType {
   duplicateDetection,
   /// Prepare Unknown/ routing preview for unidentified tracks.
   unknownRouting,
+  /// Quarantine (soft-delete) a file into `.musesync-trash/`.
+  fileQuarantine,
+  /// Resolve one duplicate group by quarantining non-kept members.
+  duplicateResolve,
 }
 
 enum JobStatus {

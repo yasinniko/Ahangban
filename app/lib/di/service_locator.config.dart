@@ -18,7 +18,9 @@ import '../application/detect_duplicates_use_case.dart' as _i806;
 import '../application/enqueue_integrity_jobs_use_case.dart' as _i179;
 import '../application/enrich_metadata_use_case.dart' as _i993;
 import '../application/execute_undo_use_case.dart' as _i280;
+import '../application/handle_corrupted_file_use_case.dart' as _i1054;
 import '../application/preview_organization_use_case.dart' as _i331;
+import '../application/resolve_duplicates_use_case.dart' as _i335;
 import '../application/route_unknown_songs_use_case.dart' as _i189;
 import '../application/scan_and_enqueue_use_case.dart' as _i970;
 import '../bootstrap/bootstrap.dart' as _i944;
@@ -114,22 +116,20 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i854.IJobQueueRepository>(),
       ),
     );
-    gh.factory<_i365.JobExecutor>(
-      () => _i365.JobExecutor(
-        gh<_i854.IJobQueueRepository>(),
-        gh<_i412.AppLogger>(),
-        gh<_i294.IMusicLibraryRepository>(),
-        gh<_i280.ExecuteUndoUseCase>(),
-        gh<_i83.AnalyzeAudioIntegrityUseCase>(),
-        gh<_i806.DetectDuplicatesUseCase>(),
-      ),
-    );
     gh.lazySingleton<_i513.IMetadataProviderPlugin>(
       () => _i16.MusicBrainzPlugin(
         gh<_i1032.ProviderHttpClient>(),
         gh<_i185.ProviderSecrets>(),
       ),
       instanceName: 'musicbrainz',
+    );
+    gh.factory<_i335.ResolveDuplicatesUseCase>(
+      () => _i335.ResolveDuplicatesUseCase(
+        gh<_i112.IIntegrityRepository>(),
+        gh<_i294.IMusicLibraryRepository>(),
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+      ),
     );
     gh.factory<_i970.ScanAndEnqueueUseCase>(
       () => _i970.ScanAndEnqueueUseCase(
@@ -159,10 +159,28 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i412.AppLogger>(),
       ),
     );
+    gh.factory<_i365.JobExecutor>(
+      () => _i365.JobExecutor(
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+        gh<_i294.IMusicLibraryRepository>(),
+        gh<_i280.ExecuteUndoUseCase>(),
+        gh<_i83.AnalyzeAudioIntegrityUseCase>(),
+        gh<_i806.DetectDuplicatesUseCase>(),
+        gh<_i842.ITagEditorRepository>(),
+      ),
+    );
     gh.lazySingleton<_i405.MetadataPluginRegistry>(
       () => _i405.MetadataPluginRegistry(
         gh<_i513.IMetadataProviderPlugin>(instanceName: 'musicbrainz'),
         gh<_i513.IMetadataProviderPlugin>(instanceName: 'acoustid'),
+      ),
+    );
+    gh.factory<_i1054.HandleCorruptedFileUseCase>(
+      () => _i1054.HandleCorruptedFileUseCase(
+        gh<_i112.IIntegrityRepository>(),
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
       ),
     );
     gh.factory<_i993.EnrichMetadataUseCase>(

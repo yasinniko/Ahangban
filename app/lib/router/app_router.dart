@@ -1,3 +1,4 @@
+import 'package:app/presentation/features/integrity/integrity_hub_page.dart';
 import 'package:app/presentation/features/jobs/job_queue_page.dart';
 import 'package:app/presentation/features/library/library_page.dart';
 import 'package:app/presentation/features/organize/smart_preview_page.dart';
@@ -50,6 +51,15 @@ final GoRouter appRouter = GoRouter(
                   builder: (context, state) => const SmartPreviewPage(),
                 ),
               ],
+            ),
+          ],
+        ),
+        StatefulShellBranch(
+          routes: [
+            GoRoute(
+              path: '/integrity',
+              name: 'integrity',
+              builder: (context, state) => const IntegrityHubPage(),
             ),
           ],
         ),

@@ -11,5 +11,6 @@ abstract class CorruptedFileLog with _$CorruptedFileLog {
     required List<String> reasons,
     required DateTime detectedAt,
     String? inspectionJson,
+    @Default(false) bool ignored,
   }) = _CorruptedFileLog;
 }

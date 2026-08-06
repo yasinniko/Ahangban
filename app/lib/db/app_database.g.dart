@@ -3537,6 +3537,21 @@ class $CorruptedFileRecordsTable extends CorruptedFileRecords
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _ignoredMeta = const VerificationMeta(
+    'ignored',
+  );
+  @override
+  late final GeneratedColumn<bool> ignored = GeneratedColumn<bool>(
+    'ignored',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("ignored" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -3545,6 +3560,7 @@ class $CorruptedFileRecordsTable extends CorruptedFileRecords
     reasonsJson,
     detectedAt,
     inspectionJson,
+    ignored,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3605,6 +3621,12 @@ class $CorruptedFileRecordsTable extends CorruptedFileRecords
         ),
       );
     }
+    if (data.containsKey('ignored')) {
+      context.handle(
+        _ignoredMeta,
+        ignored.isAcceptableOrUnknown(data['ignored']!, _ignoredMeta),
+      );
+    }
     return context;
   }
 
@@ -3638,6 +3660,10 @@ class $CorruptedFileRecordsTable extends CorruptedFileRecords
         DriftSqlType.string,
         data['${effectivePrefix}inspection_json'],
       ),
+      ignored: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}ignored'],
+      )!,
     );
   }
 
@@ -3655,6 +3681,7 @@ class CorruptedFileRecord extends DataClass
   final String reasonsJson;
   final DateTime detectedAt;
   final String? inspectionJson;
+  final bool ignored;
   const CorruptedFileRecord({
     required this.id,
     required this.filePath,
@@ -3662,6 +3689,7 @@ class CorruptedFileRecord extends DataClass
     required this.reasonsJson,
     required this.detectedAt,
     this.inspectionJson,
+    required this.ignored,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3676,6 +3704,7 @@ class CorruptedFileRecord extends DataClass
     if (!nullToAbsent || inspectionJson != null) {
       map['inspection_json'] = Variable<String>(inspectionJson);
     }
+    map['ignored'] = Variable<bool>(ignored);
     return map;
   }
 
@@ -3691,6 +3720,7 @@ class CorruptedFileRecord extends DataClass
       inspectionJson: inspectionJson == null && nullToAbsent
           ? const Value.absent()
           : Value(inspectionJson),
+      ignored: Value(ignored),
     );
   }
 
@@ -3706,6 +3736,7 @@ class CorruptedFileRecord extends DataClass
       reasonsJson: serializer.fromJson<String>(json['reasonsJson']),
       detectedAt: serializer.fromJson<DateTime>(json['detectedAt']),
       inspectionJson: serializer.fromJson<String?>(json['inspectionJson']),
+      ignored: serializer.fromJson<bool>(json['ignored']),
     );
   }
   @override
@@ -3718,6 +3749,7 @@ class CorruptedFileRecord extends DataClass
       'reasonsJson': serializer.toJson<String>(reasonsJson),
       'detectedAt': serializer.toJson<DateTime>(detectedAt),
       'inspectionJson': serializer.toJson<String?>(inspectionJson),
+      'ignored': serializer.toJson<bool>(ignored),
     };
   }
 
@@ -3728,6 +3760,7 @@ class CorruptedFileRecord extends DataClass
     String? reasonsJson,
     DateTime? detectedAt,
     Value<String?> inspectionJson = const Value.absent(),
+    bool? ignored,
   }) => CorruptedFileRecord(
     id: id ?? this.id,
     filePath: filePath ?? this.filePath,
@@ -3737,6 +3770,7 @@ class CorruptedFileRecord extends DataClass
     inspectionJson: inspectionJson.present
         ? inspectionJson.value
         : this.inspectionJson,
+    ignored: ignored ?? this.ignored,
   );
   CorruptedFileRecord copyWithCompanion(CorruptedFileRecordsCompanion data) {
     return CorruptedFileRecord(
@@ -3752,6 +3786,7 @@ class CorruptedFileRecord extends DataClass
       inspectionJson: data.inspectionJson.present
           ? data.inspectionJson.value
           : this.inspectionJson,
+      ignored: data.ignored.present ? data.ignored.value : this.ignored,
     );
   }
 
@@ -3763,7 +3798,8 @@ class CorruptedFileRecord extends DataClass
           ..write('songId: $songId, ')
           ..write('reasonsJson: $reasonsJson, ')
           ..write('detectedAt: $detectedAt, ')
-          ..write('inspectionJson: $inspectionJson')
+          ..write('inspectionJson: $inspectionJson, ')
+          ..write('ignored: $ignored')
           ..write(')'))
         .toString();
   }
@@ -3776,6 +3812,7 @@ class CorruptedFileRecord extends DataClass
     reasonsJson,
     detectedAt,
     inspectionJson,
+    ignored,
   );
   @override
   bool operator ==(Object other) =>
@@ -3786,7 +3823,8 @@ class CorruptedFileRecord extends DataClass
           other.songId == this.songId &&
           other.reasonsJson == this.reasonsJson &&
           other.detectedAt == this.detectedAt &&
-          other.inspectionJson == this.inspectionJson);
+          other.inspectionJson == this.inspectionJson &&
+          other.ignored == this.ignored);
 }
 
 class CorruptedFileRecordsCompanion
@@ -3797,6 +3835,7 @@ class CorruptedFileRecordsCompanion
   final Value<String> reasonsJson;
   final Value<DateTime> detectedAt;
   final Value<String?> inspectionJson;
+  final Value<bool> ignored;
   final Value<int> rowid;
   const CorruptedFileRecordsCompanion({
     this.id = const Value.absent(),
@@ -3805,6 +3844,7 @@ class CorruptedFileRecordsCompanion
     this.reasonsJson = const Value.absent(),
     this.detectedAt = const Value.absent(),
     this.inspectionJson = const Value.absent(),
+    this.ignored = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CorruptedFileRecordsCompanion.insert({
@@ -3814,6 +3854,7 @@ class CorruptedFileRecordsCompanion
     required String reasonsJson,
     required DateTime detectedAt,
     this.inspectionJson = const Value.absent(),
+    this.ignored = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        filePath = Value(filePath),
@@ -3826,6 +3867,7 @@ class CorruptedFileRecordsCompanion
     Expression<String>? reasonsJson,
     Expression<DateTime>? detectedAt,
     Expression<String>? inspectionJson,
+    Expression<bool>? ignored,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3835,6 +3877,7 @@ class CorruptedFileRecordsCompanion
       if (reasonsJson != null) 'reasons_json': reasonsJson,
       if (detectedAt != null) 'detected_at': detectedAt,
       if (inspectionJson != null) 'inspection_json': inspectionJson,
+      if (ignored != null) 'ignored': ignored,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3846,6 +3889,7 @@ class CorruptedFileRecordsCompanion
     Value<String>? reasonsJson,
     Value<DateTime>? detectedAt,
     Value<String?>? inspectionJson,
+    Value<bool>? ignored,
     Value<int>? rowid,
   }) {
     return CorruptedFileRecordsCompanion(
@@ -3855,6 +3899,7 @@ class CorruptedFileRecordsCompanion
       reasonsJson: reasonsJson ?? this.reasonsJson,
       detectedAt: detectedAt ?? this.detectedAt,
       inspectionJson: inspectionJson ?? this.inspectionJson,
+      ignored: ignored ?? this.ignored,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3880,6 +3925,9 @@ class CorruptedFileRecordsCompanion
     if (inspectionJson.present) {
       map['inspection_json'] = Variable<String>(inspectionJson.value);
     }
+    if (ignored.present) {
+      map['ignored'] = Variable<bool>(ignored.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3895,6 +3943,7 @@ class CorruptedFileRecordsCompanion
           ..write('reasonsJson: $reasonsJson, ')
           ..write('detectedAt: $detectedAt, ')
           ..write('inspectionJson: $inspectionJson, ')
+          ..write('ignored: $ignored, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -5743,6 +5792,7 @@ typedef $$CorruptedFileRecordsTableCreateCompanionBuilder =
       required String reasonsJson,
       required DateTime detectedAt,
       Value<String?> inspectionJson,
+      Value<bool> ignored,
       Value<int> rowid,
     });
 typedef $$CorruptedFileRecordsTableUpdateCompanionBuilder =
@@ -5753,6 +5803,7 @@ typedef $$CorruptedFileRecordsTableUpdateCompanionBuilder =
       Value<String> reasonsJson,
       Value<DateTime> detectedAt,
       Value<String?> inspectionJson,
+      Value<bool> ignored,
       Value<int> rowid,
     });
 
@@ -5792,6 +5843,11 @@ class $$CorruptedFileRecordsTableFilterComposer
 
   ColumnFilters<String> get inspectionJson => $composableBuilder(
     column: $table.inspectionJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get ignored => $composableBuilder(
+    column: $table.ignored,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -5834,6 +5890,11 @@ class $$CorruptedFileRecordsTableOrderingComposer
     column: $table.inspectionJson,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<bool> get ignored => $composableBuilder(
+    column: $table.ignored,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CorruptedFileRecordsTableAnnotationComposer
@@ -5868,6 +5929,9 @@ class $$CorruptedFileRecordsTableAnnotationComposer
     column: $table.inspectionJson,
     builder: (column) => column,
   );
+
+  GeneratedColumn<bool> get ignored =>
+      $composableBuilder(column: $table.ignored, builder: (column) => column);
 }
 
 class $$CorruptedFileRecordsTableTableManager
@@ -5919,6 +5983,7 @@ class $$CorruptedFileRecordsTableTableManager
                 Value<String> reasonsJson = const Value.absent(),
                 Value<DateTime> detectedAt = const Value.absent(),
                 Value<String?> inspectionJson = const Value.absent(),
+                Value<bool> ignored = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CorruptedFileRecordsCompanion(
                 id: id,
@@ -5927,6 +5992,7 @@ class $$CorruptedFileRecordsTableTableManager
                 reasonsJson: reasonsJson,
                 detectedAt: detectedAt,
                 inspectionJson: inspectionJson,
+                ignored: ignored,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5937,6 +6003,7 @@ class $$CorruptedFileRecordsTableTableManager
                 required String reasonsJson,
                 required DateTime detectedAt,
                 Value<String?> inspectionJson = const Value.absent(),
+                Value<bool> ignored = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CorruptedFileRecordsCompanion.insert(
                 id: id,
@@ -5945,6 +6012,7 @@ class $$CorruptedFileRecordsTableTableManager
                 reasonsJson: reasonsJson,
                 detectedAt: detectedAt,
                 inspectionJson: inspectionJson,
+                ignored: ignored,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

@@ -14,11 +14,25 @@ abstract class IIntegrityRepository {
 
   AppTask<DuplicateGroup> upsertDuplicateGroup(DuplicateGroup group);
 
-  AppTask<List<DuplicateGroup>> listDuplicateGroups({int limit = 200});
+  AppTask<List<DuplicateGroup>> listDuplicateGroups({int limit = 5000});
 
   AppTask<Unit> clearDuplicateGroups();
 
+  AppTask<Unit> removeDuplicateGroup(String groupId);
+
+  AppTask<DuplicateGroup> updateRecommendedKeep({
+    required String groupId,
+    required String keepSongId,
+  });
+
   AppTask<CorruptedFileLog> logCorruption(CorruptedFileLog log);
 
-  AppTask<List<CorruptedFileLog>> listCorruptedFiles({int limit = 200});
+  AppTask<List<CorruptedFileLog>> listCorruptedFiles({
+    int limit = 5000,
+    bool includeIgnored = false,
+  });
+
+  AppTask<Unit> ignoreCorruptedFile(String id);
+
+  AppTask<Unit> deleteCorruptedLog(String id);
 }

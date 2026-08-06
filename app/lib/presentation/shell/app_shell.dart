@@ -67,6 +67,11 @@ class AppShell extends ConsumerWidget {
                   selectedIcon: Icon(Icons.drive_file_rename_outline),
                   label: Text('Organize'),
                 ),
+                NavigationRailDestination(
+                  icon: Icon(Icons.health_and_safety_outlined),
+                  selectedIcon: Icon(Icons.health_and_safety),
+                  label: Text('Integrity'),
+                ),
               ],
             ),
             const VerticalDivider(width: 1),
@@ -115,6 +120,11 @@ class AppShell extends ConsumerWidget {
               selectedIcon: Icon(Icons.drive_file_rename_outline),
               label: Text('Organize'),
             ),
+            NavigationDrawerDestination(
+              icon: Icon(Icons.health_and_safety_outlined),
+              selectedIcon: Icon(Icons.health_and_safety),
+              label: Text('Integrity'),
+            ),
           ],
         ),
         body: navigationShell,
@@ -153,6 +163,11 @@ class AppShell extends ConsumerWidget {
             selectedIcon: Icon(Icons.drive_file_rename_outline),
             label: 'Organize',
           ),
+          NavigationDestination(
+            icon: Icon(Icons.health_and_safety_outlined),
+            selectedIcon: Icon(Icons.health_and_safety),
+            label: 'Integrity',
+          ),
         ],
       ),
     );
@@ -163,6 +178,7 @@ class AppShell extends ConsumerWidget {
       0 => 'Operations Queue',
       1 => 'Library',
       2 => 'Organize',
+      3 => 'Integrity',
       _ => 'MuseSync',
     };
   }

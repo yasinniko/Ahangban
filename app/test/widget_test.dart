@@ -31,6 +31,7 @@ void main() {
 
     expect(find.text('Jobs'), findsWidgets);
     expect(find.text('Organize'), findsWidgets);
+    expect(find.text('Integrity'), findsWidgets);
     expect(find.textContaining('No jobs yet'), findsOneWidget);
   });
 }
