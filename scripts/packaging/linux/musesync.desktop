@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=MuseSync
+GenericName=Music Library Manager
+Comment=Offline-first music library manager and metadata repair tool
+Exec=musesync
+Icon=musesync
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+StartupNotify=true
+StartupWMClass=com.musesync.app
+Keywords=music;library;metadata;tags;

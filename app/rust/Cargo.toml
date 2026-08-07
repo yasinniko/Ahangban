@@ -16,3 +16,18 @@ hex = "0.4"
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+# Maximum-performance release profile for flutter_rust_bridge / cargokit.
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+debug = false
+overflow-checks = false
+
+[profile.release-with-debug]
+inherits = "release"
+strip = "none"
+debug = true

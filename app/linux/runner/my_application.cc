@@ -25,13 +25,8 @@ static void my_application_activate(GApplication* application) {
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
 
-  // Use a header bar when running in GNOME as this is the common style used
-  // by applications and is the setup most users will be using (e.g. Ubuntu
-  // desktop).
-  // If running on X and not using GNOME then just use a traditional title bar
-  // in case the window manager does more exotic layout, e.g. tiling.
-  // If running on Wayland assume the header bar will work (may need changing
-  // if future cases occur).
+  // Prefer classic title bars on lightweight / non-GNOME WMs (XFCE/Xfwm,
+  // MATE, Cinnamon tiling setups, i3, etc.) so GTK styling matches the DE.
   gboolean use_header_bar = TRUE;
 #ifdef GDK_WINDOWING_X11
   GdkScreen* screen = gtk_window_get_screen(window);
@@ -40,16 +35,23 @@ static void my_application_activate(GApplication* application) {
     if (g_strcmp0(wm_name, "GNOME Shell") != 0) {
       use_header_bar = FALSE;
     }
+    // Explicit XFCE / Xfwm path — always use native decorations.
+    if (g_strcmp0(wm_name, "Xfwm4") == 0 ||
+        g_str_has_prefix(wm_name, "Xfwm") ||
+        g_strcmp0(wm_name, "Metacity") == 0 ||
+        g_strcmp0(wm_name, "Marco") == 0) {
+      use_header_bar = FALSE;
+    }
   }
 #endif
   if (use_header_bar) {
     GtkHeaderBar* header_bar = GTK_HEADER_BAR(gtk_header_bar_new());
     gtk_widget_show(GTK_WIDGET(header_bar));
-    gtk_header_bar_set_title(header_bar, "app");
+    gtk_header_bar_set_title(header_bar, "MuseSync");
     gtk_header_bar_set_show_close_button(header_bar, TRUE);
     gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
   } else {
-    gtk_window_set_title(window, "app");
+    gtk_window_set_title(window, "MuseSync");
   }
 
   gtk_window_set_default_size(window, 1280, 720);
@@ -60,9 +62,8 @@ static void my_application_activate(GApplication* application) {
 
   FlView* view = fl_view_new(project);
   GdkRGBA background_color;
-  // Background defaults to black, override it here if necessary, e.g. #00000000
-  // for transparent.
-  gdk_rgba_parse(&background_color, "#000000");
+  // MuseSync seed (0xFF3D5A80) — avoids a harsh black flash on XFCE/GTK.
+  gdk_rgba_parse(&background_color, "#3D5A80");
   fl_view_set_background_color(view, &background_color);
   gtk_widget_show(GTK_WIDGET(view));
   gtk_container_add(GTK_CONTAINER(window), GTK_WIDGET(view));

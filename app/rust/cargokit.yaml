@@ -1,0 +1,9 @@
+# Cargokit options for MuseSync Rust (flutter_rust_bridge).
+# Loaded from the crate manifest directory during plugin builds.
+cargo:
+  release:
+    toolchain: stable
+    extra_flags:
+      - "--locked"
+  debug:
+    toolchain: stable

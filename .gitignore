@@ -31,5 +31,8 @@ coverage/
 .env.*.local
 **/local.properties
 
+# Release artifacts (Phase 11)
+dist/
+
 # Keep example env template
 !.env.example

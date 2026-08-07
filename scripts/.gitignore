@@ -1,0 +1,4 @@
+# Build outputs (Phase 11)
+dist/
+*.deb
+**/symbols/
