@@ -1,7 +1,10 @@
 import 'dart:io';
 
 import 'package:app/application/backup_database_use_case.dart';
+import 'package:app/domain/dtos/song_naming_context.dart';
 import 'package:app/domain/entities/app_settings.dart';
+import 'package:app/domain/entities/song.dart';
+import 'package:app/domain/services/rename_template_engine.dart';
 import 'package:app/presentation/core/failure_mapper.dart';
 import 'package:app/presentation/core/ui_message.dart';
 import 'package:app/presentation/providers/settings_providers.dart';
@@ -9,7 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Settings UI — mutates state only through [SettingsNotifier].
+/// Settings UI — mutates state through [SettingsNotifier] with validation.
 class SettingsPage extends ConsumerWidget {
   const SettingsPage({super.key});
 
@@ -28,13 +31,185 @@ class SettingsPage extends ConsumerWidget {
   }
 }
 
-class _SettingsForm extends ConsumerWidget {
+class _SettingsForm extends ConsumerStatefulWidget {
   const _SettingsForm({required this.settings});
 
   final AppSettings settings;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_SettingsForm> createState() => _SettingsFormState();
+}
+
+class _SettingsFormState extends ConsumerState<_SettingsForm> {
+  late final TextEditingController _libraryPathController;
+  late final TextEditingController _fileNameTemplateController;
+  late final TextEditingController _renameOnlyTemplateController;
+  late final TextEditingController _acoustIdKeyController;
+
+  bool _isObscured = true;
+  bool _isSaving = false;
+  String? _pathError;
+  String? _templateError;
+  String? _templatePreview;
+
+  static const _sampleContext = SongNamingContext(
+    song: Song(
+      id: 'sample',
+      filePath: '/music/sample.mp3',
+      title: 'Bohemian Rhapsody',
+      artistName: 'Queen',
+      albumTitle: 'A Night at the Opera',
+      trackNumber: 1,
+      year: 1975,
+    ),
+    extension: '.mp3',
+  );
+
+  static const _templateEngine = RenameTemplateEngine();
+
+  @override
+  void initState() {
+    super.initState();
+    _libraryPathController = TextEditingController(
+      text: widget.settings.libraryPath,
+    );
+    _fileNameTemplateController = TextEditingController(
+      text: widget.settings.defaultFileNameTemplate,
+    );
+    _renameOnlyTemplateController = TextEditingController(
+      text: widget.settings.defaultRenameOnlyTemplate,
+    );
+    _acoustIdKeyController = TextEditingController(
+      text: widget.settings.acoustIdApiKey,
+    );
+
+    _updateTemplatePreview(_fileNameTemplateController.text);
+  }
+
+  @override
+  void didUpdateWidget(covariant _SettingsForm oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.settings != widget.settings) {
+      if (_libraryPathController.text != widget.settings.libraryPath) {
+        _libraryPathController.text = widget.settings.libraryPath;
+      }
+      if (_fileNameTemplateController.text !=
+          widget.settings.defaultFileNameTemplate) {
+        _fileNameTemplateController.text =
+            widget.settings.defaultFileNameTemplate;
+        _updateTemplatePreview(_fileNameTemplateController.text);
+      }
+      if (_renameOnlyTemplateController.text !=
+          widget.settings.defaultRenameOnlyTemplate) {
+        _renameOnlyTemplateController.text =
+            widget.settings.defaultRenameOnlyTemplate;
+      }
+      if (_acoustIdKeyController.text != widget.settings.acoustIdApiKey) {
+        _acoustIdKeyController.text = widget.settings.acoustIdApiKey;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _libraryPathController.dispose();
+    _fileNameTemplateController.dispose();
+    _renameOnlyTemplateController.dispose();
+    _acoustIdKeyController.dispose();
+    super.dispose();
+  }
+
+  void _updateTemplatePreview(String template) {
+    final result = _templateEngine.render(
+      template: template,
+      context: _sampleContext,
+    );
+    result.match(
+      (failure) {
+        setState(() {
+          _templateError = FailureMapper.toUserMessage(failure);
+          _templatePreview = null;
+        });
+      },
+      (rendered) {
+        setState(() {
+          _templateError = null;
+          _templatePreview = rendered;
+        });
+      },
+    );
+  }
+
+  void _validatePath(String path) {
+    final trimmed = path.trim();
+    if (trimmed.isNotEmpty && !Directory(trimmed).existsSync()) {
+      setState(() {
+        _pathError = 'Directory does not exist: $trimmed';
+      });
+    } else {
+      setState(() {
+        _pathError = null;
+      });
+    }
+  }
+
+  bool get _hasChanges {
+    return _libraryPathController.text.trim() != widget.settings.libraryPath ||
+        _fileNameTemplateController.text.trim() !=
+            widget.settings.defaultFileNameTemplate ||
+        _renameOnlyTemplateController.text.trim() !=
+            widget.settings.defaultRenameOnlyTemplate ||
+        _acoustIdKeyController.text.trim() != widget.settings.acoustIdApiKey;
+  }
+
+  Future<void> _saveAll() async {
+    final path = _libraryPathController.text.trim();
+    if (path.isNotEmpty && !Directory(path).existsSync()) {
+      setState(() {
+        _pathError = 'Directory does not exist: $path';
+      });
+      ref
+          .read(uiMessageProvider.notifier)
+          .show('Invalid music directory path.', isError: true);
+      return;
+    }
+
+    if (_templateError != null) {
+      ref
+          .read(uiMessageProvider.notifier)
+          .show('Invalid template format.', isError: true);
+      return;
+    }
+
+    setState(() {
+      _isSaving = true;
+    });
+
+    final notifier = ref.read(settingsProvider.notifier);
+    await notifier.update(
+      (s) => s.copyWith(
+        libraryPath: path,
+        defaultFileNameTemplate: _fileNameTemplateController.text.trim(),
+        defaultRenameOnlyTemplate: _renameOnlyTemplateController.text.trim(),
+        acoustIdApiKey: _acoustIdKeyController.text.trim(),
+      ),
+    );
+
+    if (mounted) {
+      setState(() {
+        _isSaving = false;
+      });
+    }
+  }
+
+  String _getMaskedKey(String key) {
+    if (key.isEmpty) return 'No key saved';
+    if (key.length <= 4) return '••••$key';
+    return '••••••••${key.substring(key.length - 4)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final notifier = ref.read(settingsProvider.notifier);
     final theme = Theme.of(context);
 
@@ -49,37 +224,54 @@ class _SettingsForm extends ConsumerWidget {
             ButtonSegment(value: 'light', label: Text('Light')),
             ButtonSegment(value: 'dark', label: Text('Dark')),
           ],
-          selected: {settings.themeMode},
+          selected: {widget.settings.themeMode},
           onSelectionChanged: (selected) {
             notifier.setThemeMode(selected.first);
           },
         ),
         const SizedBox(height: 24),
-        Text('Job workers', style: theme.textTheme.titleMedium),
+        Text('Music Library Directory', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('libraryPathField'),
+          controller: _libraryPathController,
+          decoration: InputDecoration(
+            labelText: 'Music Library Folder Path',
+            hintText: 'Enter path to your music folder...',
+            border: const OutlineInputBorder(),
+            errorText: _pathError,
+          ),
+          onChanged: (val) {
+            _validatePath(val);
+            setState(() {});
+          },
+        ),
+        const SizedBox(height: 24),
+        Text('Job Workers', style: theme.textTheme.titleMedium),
         Text(
           'Parallel jobs processed at once (1–8). Applies immediately.',
           style: theme.textTheme.bodySmall,
         ),
         Slider(
-          value: settings.clampedParallelWorkers.toDouble(),
+          value: widget.settings.clampedParallelWorkers.toDouble(),
           min: 1,
           max: 8,
           divisions: 7,
-          label: '${settings.clampedParallelWorkers}',
+          label: '${widget.settings.clampedParallelWorkers}',
           onChanged: (value) {
             notifier.setParallelWorkers(value.round());
           },
         ),
         const SizedBox(height: 16),
-        Text('Network API rate limits', style: theme.textTheme.titleMedium),
+        Text('Network API Rate Limits', style: theme.textTheme.titleMedium),
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('MusicBrainz interval (ms)'),
-          subtitle: Text('${settings.musicBrainzMinIntervalMs}'),
+          subtitle: Text('${widget.settings.musicBrainzMinIntervalMs}'),
           trailing: SizedBox(
             width: 120,
             child: TextFormField(
-              initialValue: '${settings.musicBrainzMinIntervalMs}',
+              initialValue: '${widget.settings.musicBrainzMinIntervalMs}',
               keyboardType: TextInputType.number,
               onFieldSubmitted: (value) {
                 final parsed = int.tryParse(value);
@@ -93,11 +285,11 @@ class _SettingsForm extends ConsumerWidget {
         ListTile(
           contentPadding: EdgeInsets.zero,
           title: const Text('AcoustID interval (ms)'),
-          subtitle: Text('${settings.acoustIdMinIntervalMs}'),
+          subtitle: Text('${widget.settings.acoustIdMinIntervalMs}'),
           trailing: SizedBox(
             width: 120,
             child: TextFormField(
-              initialValue: '${settings.acoustIdMinIntervalMs}',
+              initialValue: '${widget.settings.acoustIdMinIntervalMs}',
               keyboardType: TextInputType.number,
               onFieldSubmitted: (value) {
                 final parsed = int.tryParse(value);
@@ -108,38 +300,77 @@ class _SettingsForm extends ConsumerWidget {
             ),
           ),
         ),
-        const SizedBox(height: 12),
-        TextFormField(
-          initialValue: settings.acoustIdApiKey,
-          obscureText: true,
-          decoration: const InputDecoration(
-            labelText: 'AcoustID API Key (Kept local & secure)',
-            border: OutlineInputBorder(),
-          ),
-          onFieldSubmitted: notifier.setAcoustIdApiKey,
-        ),
         const SizedBox(height: 16),
-        Text('Default tag templates', style: theme.textTheme.titleMedium),
+        Text('AcoustID Client API Key', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
-        TextFormField(
-          initialValue: settings.defaultFileNameTemplate,
-          decoration: const InputDecoration(
-            labelText: 'Organize file name template',
-            border: OutlineInputBorder(),
+        TextField(
+          key: const Key('acoustIdKeyField'),
+          controller: _acoustIdKeyController,
+          obscureText: _isObscured,
+          decoration: InputDecoration(
+            labelText: 'AcoustID API Key (Kept local & secure)',
+            border: const OutlineInputBorder(),
+            helperText:
+                'Saved Key: ${_getMaskedKey(widget.settings.acoustIdApiKey)}',
+            suffixIcon: IconButton(
+              key: const Key('toggleKeyVisibilityButton'),
+              icon: Icon(_isObscured ? Icons.visibility_off : Icons.visibility),
+              onPressed: () {
+                setState(() {
+                  _isObscured = !_isObscured;
+                });
+              },
+            ),
           ),
-          onFieldSubmitted: notifier.setDefaultFileNameTemplate,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'Default Tag & Naming Templates',
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        TextField(
+          key: const Key('fileNameTemplateField'),
+          controller: _fileNameTemplateController,
+          decoration: InputDecoration(
+            labelText: 'Organize file name template',
+            border: const OutlineInputBorder(),
+            errorText: _templateError,
+            helperText: _templatePreview != null
+                ? 'Sample Preview: $_templatePreview'
+                : null,
+          ),
+          onChanged: (val) {
+            _updateTemplatePreview(val);
+            setState(() {});
+          },
         ),
         const SizedBox(height: 12),
-        TextFormField(
-          initialValue: settings.defaultRenameOnlyTemplate,
+        TextField(
+          key: const Key('renameOnlyTemplateField'),
+          controller: _renameOnlyTemplateController,
           decoration: const InputDecoration(
             labelText: 'Rename-only template',
             border: OutlineInputBorder(),
           ),
-          onFieldSubmitted: notifier.setDefaultRenameOnlyTemplate,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: 24),
+        ElevatedButton.icon(
+          key: const Key('saveSettingsButton'),
+          onPressed: (!_hasChanges || _isSaving) ? null : _saveAll,
+          icon: _isSaving
+              ? const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.save),
+          label: const Text('Save Settings'),
         ),
         const SizedBox(height: 32),
-        Text('Database', style: theme.textTheme.titleMedium),
+        Text('Database Backup & Restore', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         FilledButton.tonalIcon(
           onPressed: () => _backup(context, ref),
@@ -179,10 +410,8 @@ class _SettingsForm extends ConsumerWidget {
         .call(destinationPath: path)
         .run();
     result.match(
-      (failure) => messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
+      (failure) =>
+          messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (saved) => messages.show('Backup saved: $saved'),
     );
   }
@@ -237,10 +466,8 @@ class _SettingsForm extends ConsumerWidget {
       return;
     }
     result.match(
-      (failure) => messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
+      (failure) =>
+          messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (_) {
         messages.show('Database restored. Please restart Ahangban.');
         showDialog<void>(

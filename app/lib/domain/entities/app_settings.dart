@@ -8,6 +8,7 @@ class AppSettings {
     this.defaultFileNameTemplate = '%track% - %title%',
     this.defaultRenameOnlyTemplate = '%artist% - %title%',
     this.acoustIdApiKey = '',
+    this.libraryPath = '',
   });
 
   /// `system` | `light` | `dark`
@@ -31,6 +32,9 @@ class AppSettings {
   /// Local AcoustID client API key.
   final String acoustIdApiKey;
 
+  /// Primary music library folder path.
+  final String libraryPath;
+
   static const defaults = AppSettings();
 
   AppSettings copyWith({
@@ -41,6 +45,7 @@ class AppSettings {
     String? defaultFileNameTemplate,
     String? defaultRenameOnlyTemplate,
     String? acoustIdApiKey,
+    String? libraryPath,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -54,10 +59,10 @@ class AppSettings {
       defaultRenameOnlyTemplate:
           defaultRenameOnlyTemplate ?? this.defaultRenameOnlyTemplate,
       acoustIdApiKey: acoustIdApiKey ?? this.acoustIdApiKey,
+      libraryPath: libraryPath ?? this.libraryPath,
     );
   }
 
   /// Clamps worker count into the supported range.
-  int get clampedParallelWorkers =>
-      parallelWorkerCount.clamp(1, 8).toInt();
+  int get clampedParallelWorkers => parallelWorkerCount.clamp(1, 8).toInt();
 }

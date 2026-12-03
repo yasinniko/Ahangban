@@ -39,21 +39,24 @@ final exportLogsUseCaseProvider = Provider<ExportLogsUseCase>(
 /// Single source of truth for Settings UI — widgets only talk to this notifier.
 final settingsProvider =
     NotifierProvider<SettingsNotifier, AsyncValue<AppSettings>>(
-  SettingsNotifier.new,
-);
+      SettingsNotifier.new,
+    );
 
 class SettingsNotifier extends Notifier<AsyncValue<AppSettings>> {
   @override
   AsyncValue<AppSettings> build() {
-    final sub = ref.watch(settingsRepositoryProvider).watch().listen(
-      (settings) {
-        _applyRuntimeEffects(settings);
-        state = AsyncData(settings);
-      },
-      onError: (Object error, StackTrace stack) {
-        state = AsyncError(error, stack);
-      },
-    );
+    final sub = ref
+        .watch(settingsRepositoryProvider)
+        .watch()
+        .listen(
+          (settings) {
+            _applyRuntimeEffects(settings);
+            state = AsyncData(settings);
+          },
+          onError: (Object error, StackTrace stack) {
+            state = AsyncError(error, stack);
+          },
+        );
     ref.onDispose(sub.cancel);
     Future.microtask(_load);
     return const AsyncLoading();
@@ -124,11 +127,16 @@ class SettingsNotifier extends Notifier<AsyncValue<AppSettings>> {
   Future<void> setAcoustIdApiKey(String key) =>
       update((s) => s.copyWith(acoustIdApiKey: key.trim()));
 
+  Future<void> setLibraryPath(String path) =>
+      update((s) => s.copyWith(libraryPath: path.trim()));
+
   void _applyRuntimeEffects(AppSettings settings) {
     ref
         .read(jobConcurrencyControllerProvider)
         .setParallelWorkers(settings.clampedParallelWorkers);
-    ref.read(apiRateLimiterProvider).configure(
+    ref
+        .read(apiRateLimiterProvider)
+        .configure(
           musicBrainzMinIntervalMs: settings.musicBrainzMinIntervalMs,
           acoustIdMinIntervalMs: settings.acoustIdMinIntervalMs,
         );
