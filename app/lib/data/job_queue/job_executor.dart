@@ -10,6 +10,7 @@ import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
 import 'package:app/domain/repositories/i_music_library_repository.dart';
 import 'package:app/domain/repositories/i_tag_editor_repository.dart';
+import 'package:app/domain/services/metadata_cleaning_service.dart';
 import 'package:app/src/rust/api/audio_parser.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
@@ -77,8 +78,10 @@ class JobExecutor {
           (jobs) => jobs,
         );
 
-        final workers =
-            (concurrency ?? _concurrency.parallelWorkers).clamp(1, 8);
+        final workers = (concurrency ?? _concurrency.parallelWorkers).clamp(
+          1,
+          8,
+        );
         _logger.debug(
           'Processing ${pending.length} pending jobs '
           '(workers=$workers)',
@@ -87,7 +90,10 @@ class JobExecutor {
         var processed = 0;
         var index = 0;
         while (index < pending.length) {
-          final chunk = pending.skip(index).take(workers).toList(growable: false);
+          final chunk = pending
+              .skip(index)
+              .take(workers)
+              .toList(growable: false);
           index += chunk.length;
 
           final outcomes = await Future.wait(
@@ -95,15 +101,12 @@ class JobExecutor {
           );
 
           for (var i = 0; i < outcomes.length; i++) {
-            outcomes[i].match(
-              (failure) {
-                _logger.error(
-                  'Job execution failed: ${chunk[i].id}',
-                  error: failure,
-                );
-              },
-              (_) => processed++,
-            );
+            outcomes[i].match((failure) {
+              _logger.error(
+                'Job execution failed: ${chunk[i].id}',
+                error: failure,
+              );
+            }, (_) => processed++);
           }
         }
         return Right(processed);
@@ -133,12 +136,10 @@ class JobExecutor {
           throw JobFailure('Paused job cannot execute', jobId: job.id);
         }
 
-        final runningResult =
-            await _jobQueue.updateProgress(job.id, 0.01).run();
-        runningResult.match(
-          (failure) => throw failure,
-          (_) {},
-        );
+        final runningResult = await _jobQueue
+            .updateProgress(job.id, 0.01)
+            .run();
+        runningResult.match((failure) => throw failure, (_) {});
 
         switch (job.type) {
           case JobType.audioParse:
@@ -158,10 +159,7 @@ class JobExecutor {
         }
 
         final completed = await _jobQueue.markCompleted(job.id).run();
-        return completed.match(
-          Left.new,
-          Right.new,
-        );
+        return completed.match(Left.new, Right.new);
       } catch (error) {
         final failure = error is AppFailure
             ? error
@@ -191,16 +189,10 @@ class JobExecutor {
     }
 
     final result = await analyze(songId: songId, filePath: filePath).run();
-    result.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    result.match((failure) => throw failure, (_) {});
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
-    progress.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    progress.match((failure) => throw failure, (_) {});
   }
 
   Future<void> _executeFileQuarantine(Job job) async {
@@ -222,10 +214,7 @@ class JobExecutor {
     final moved = await tagEditor
         .moveFile(sourcePath: source, destinationPath: destination)
         .run();
-    moved.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    moved.match((failure) => throw failure, (_) {});
 
     // Persist a paused undo snapshot so the user can restore.
     final undo = UndoPayload(
@@ -242,28 +231,19 @@ class JobExecutor {
       payload: undo.toJobPayload(),
     );
     final enqueued = await _jobQueue.enqueue(undoJob).run();
-    enqueued.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    enqueued.match((failure) => throw failure, (_) {});
 
     final library = _library;
     final songId = job.payload['songId'];
     if (library != null && songId != null && songId.isNotEmpty) {
       final existing = await library.getSongById(songId).run();
-      await existing.match(
-        (_) async {},
-        (song) async {
-          await library.upsertSong(song.copyWith(filePath: destination)).run();
-        },
-      );
+      await existing.match((_) async {}, (song) async {
+        await library.upsertSong(song.copyWith(filePath: destination)).run();
+      });
     }
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
-    progress.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    progress.match((failure) => throw failure, (_) {});
   }
 
   Future<void> _executeDuplicateDetection(Job job) async {
@@ -273,15 +253,9 @@ class JobExecutor {
     }
     final limit = int.tryParse(job.payload['songLimit'] ?? '') ?? 2000;
     final result = await detect(songLimit: limit).run();
-    result.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    result.match((failure) => throw failure, (_) {});
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
-    progress.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    progress.match((failure) => throw failure, (_) {});
   }
 
   Future<void> _executeUndoJob(Job job) async {
@@ -297,10 +271,7 @@ class JobExecutor {
     final stopwatch = Stopwatch()..start();
     final result = await executeUndo(payload).run();
     stopwatch.stop();
-    result.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    result.match((failure) => throw failure, (_) {});
 
     _logger.performance(
       'Undo ${payload.operation.name} for ${payload.songId}',
@@ -308,18 +279,13 @@ class JobExecutor {
     );
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
-    progress.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    progress.match((failure) => throw failure, (_) {});
   }
 
   Future<void> _executeAudioParse(Job job) async {
     final filePath = job.payload['filePath'];
     if (filePath == null || filePath.isEmpty) {
-      throw const ValidationFailure(
-        'audioParse job missing payload.filePath',
-      );
+      throw const ValidationFailure('audioParse job missing payload.filePath');
     }
 
     final stopwatch = Stopwatch()..start();
@@ -331,6 +297,22 @@ class JobExecutor {
       duration: stopwatch.elapsed,
     );
 
+    // Read ID3/file tags via tag editor if available
+    Song? tagSong;
+    final tagEditor = _tagEditor;
+    if (tagEditor != null) {
+      final tagRes = await tagEditor.readTags(filePath).run();
+      tagSong = tagRes.fold((_) => null, (s) => s);
+    }
+
+    // Clean and validate tags vs filename
+    final cleaner = MetadataCleaningService();
+    final queryInfo = cleaner.buildQueryInfo(
+      filePath: filePath,
+      rawTitle: tagSong?.title,
+      rawArtist: tagSong?.artistName,
+    );
+
     final library = _library;
     if (library != null) {
       final existing = await library.findSongByFilePath(filePath).run();
@@ -339,23 +321,27 @@ class JobExecutor {
         (song) => song,
       );
 
+      final finalTitle = (queryInfo.cleanedTitle?.isNotEmpty == true)
+          ? queryInfo.cleanedTitle!
+          : p.basenameWithoutExtension(filePath);
+
       final song = Song(
         id: existingSong?.id ?? _uuid.v4(),
         filePath: filePath,
-        title: existingSong?.title ?? p.basenameWithoutExtension(filePath),
+        title: finalTitle,
+        artistName: queryInfo.cleanedArtist ?? tagSong?.artistName,
+        albumTitle: tagSong?.albumTitle,
+        trackNumber: tagSong?.trackNumber,
+        year: tagSong?.year,
+        genre: tagSong?.genre,
         lastScannedAt: DateTime.now().toUtc(),
       );
+
       final upserted = await library.upsertSong(song).run();
-      upserted.match(
-        (failure) => throw failure,
-        (_) {},
-      );
+      upserted.match((failure) => throw failure, (_) {});
     }
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
-    progress.match(
-      (failure) => throw failure,
-      (_) {},
-    );
+    progress.match((failure) => throw failure, (_) {});
   }
 }
