@@ -35,18 +35,17 @@ class DuplicatesPage extends ConsumerWidget {
                 onPressed: state.isLoading || state.isResolving
                     ? null
                     : () => ref
-                        .read(integrityUiProvider.notifier)
-                        .runDuplicateDetection(),
+                          .read(integrityUiProvider.notifier)
+                          .runDuplicateDetection(),
                 icon: const Icon(Icons.find_replace),
                 label: const Text('Scan'),
               ),
               const SizedBox(width: 8),
               FilledButton.icon(
+                key: const Key('autoResolveAllButton'),
                 onPressed: state.isResolving || groups.isEmpty
                     ? null
-                    : () => ref
-                        .read(integrityUiProvider.notifier)
-                        .autoResolveAll(),
+                    : () => _confirmAutoResolveAll(context, ref, groups),
                 icon: state.isResolving
                     ? const SizedBox(
                         width: 16,
@@ -71,7 +70,7 @@ class DuplicatesPage extends ConsumerWidget {
                 )
               : ListView.builder(
                   // Fixed extent only while fully collapsed (max scroll perf).
-                  itemExtent: state.expandedGroupId == null ? 96 : null,
+                  itemExtent: state.expandedGroupId == null ? 132 : null,
                   padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
                   itemCount: groups.length,
                   itemBuilder: (context, index) {
@@ -90,9 +89,8 @@ class DuplicatesPage extends ConsumerWidget {
                             groupId: group.group.id,
                             songId: songId,
                           ),
-                      onResolve: () => ref
-                          .read(integrityUiProvider.notifier)
-                          .resolveGroup(group.group.id),
+                      onResolve: () =>
+                          _confirmResolveGroup(context, ref, group),
                       resolving: state.isResolving,
                     );
                   },
@@ -100,6 +98,106 @@ class DuplicatesPage extends ConsumerWidget {
         ),
       ],
     );
+  }
+
+  Future<void> _confirmResolveGroup(
+    BuildContext context,
+    WidgetRef ref,
+    DuplicateGroupView groupView,
+  ) async {
+    final keep =
+        groupView.members.where((m) => m.isUserKeep).firstOrNull ??
+        (groupView.members.isEmpty ? null : groupView.members.first);
+    final filesToQuarantine = groupView.members
+        .where((m) => m.songId != keep?.songId)
+        .map((m) => m.filePath)
+        .toList();
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm Quarantine'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'The following ${filesToQuarantine.length} file(s) will be moved to quarantine (.musesync-trash):\n',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              for (final f in filesToQuarantine)
+                Text(
+                  '• ${p.basename(f)} ($f)',
+                  style: const TextStyle(fontSize: 12),
+                ),
+              const SizedBox(height: 12),
+              const Text(
+                'Note: This action is reversible via the Job Queue (Undo).',
+                style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirmQuarantineButton'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Quarantine'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      ref.read(integrityUiProvider.notifier).resolveGroup(groupView.group.id);
+    }
+  }
+
+  Future<void> _confirmAutoResolveAll(
+    BuildContext context,
+    WidgetRef ref,
+    List<DuplicateGroupView> groups,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm Auto-Resolve All'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'This will quarantine duplicate files for all ${groups.length} group(s) based on recommended selections.\n',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            const Text(
+              'Note: This action is reversible via the Job Queue (Undo).',
+              style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirmAutoResolveButton'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Auto-Resolve All'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      ref.read(integrityUiProvider.notifier).autoResolveAll();
+    }
   }
 }
 
@@ -124,7 +222,8 @@ class _DuplicateGroupTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final keep = view.members.where((m) => m.isUserKeep).firstOrNull ??
+    final keep =
+        view.members.where((m) => m.isUserKeep).firstOrNull ??
         (view.members.isEmpty ? null : view.members.first);
 
     return Card(
@@ -133,9 +232,7 @@ class _DuplicateGroupTile extends StatelessWidget {
         children: [
           ListTile(
             onTap: onToggle,
-            leading: Icon(
-              expanded ? Icons.expand_less : Icons.expand_more,
-            ),
+            leading: Icon(expanded ? Icons.expand_less : Icons.expand_more),
             title: Text(
               '${view.group.matchStrategy.name} • ${view.members.length} files',
             ),
@@ -201,10 +298,7 @@ class _DuplicateGroupTile extends StatelessWidget {
 }
 
 class _MemberDiffCard extends StatelessWidget {
-  const _MemberDiffCard({
-    required this.member,
-    required this.onSelectKeep,
-  });
+  const _MemberDiffCard({required this.member, required this.onSelectKeep});
 
   final DuplicateMemberView member;
   final VoidCallback onSelectKeep;
@@ -284,8 +378,7 @@ class _MemberDiffCard extends StatelessWidget {
               _Badge(label: 'Metadata ${member.metadataScore}/6'),
               if (member.durationMs != null)
                 _Badge(
-                  label:
-                      '${(member.durationMs! / 1000).toStringAsFixed(0)}s',
+                  label: '${(member.durationMs! / 1000).toStringAsFixed(0)}s',
                 ),
             ],
           ),
@@ -307,8 +400,7 @@ class _Badge extends StatelessWidget {
     return Chip(
       label: Text(label),
       visualDensity: VisualDensity.compact,
-      backgroundColor:
-          emphasize ? theme.colorScheme.tertiaryContainer : null,
+      backgroundColor: emphasize ? theme.colorScheme.tertiaryContainer : null,
     );
   }
 }

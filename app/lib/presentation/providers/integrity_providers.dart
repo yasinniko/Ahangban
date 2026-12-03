@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:app/application/detect_duplicates_use_case.dart';
 import 'package:app/application/enqueue_integrity_jobs_use_case.dart';
 import 'package:app/application/handle_corrupted_file_use_case.dart';
 import 'package:app/application/resolve_duplicates_use_case.dart';
@@ -27,15 +28,18 @@ final integrityRepositoryProvider = Provider<IIntegrityRepository>(
 
 final enqueueIntegrityJobsUseCaseProvider =
     Provider<EnqueueIntegrityJobsUseCase>(
-  (ref) => getIt<EnqueueIntegrityJobsUseCase>(),
+      (ref) => getIt<EnqueueIntegrityJobsUseCase>(),
+    );
+
+final detectDuplicatesUseCaseProvider = Provider<DetectDuplicatesUseCase>(
+  (ref) => getIt<DetectDuplicatesUseCase>(),
 );
 
 final resolveDuplicatesUseCaseProvider = Provider<ResolveDuplicatesUseCase>(
   (ref) => getIt<ResolveDuplicatesUseCase>(),
 );
 
-final handleCorruptedFileUseCaseProvider =
-    Provider<HandleCorruptedFileUseCase>(
+final handleCorruptedFileUseCaseProvider = Provider<HandleCorruptedFileUseCase>(
   (ref) => getIt<HandleCorruptedFileUseCase>(),
 );
 
@@ -106,6 +110,7 @@ class IntegrityUiState {
   final Map<String, Song> songById;
   final Map<String, AudioAnalysis> analysisBySongId;
   final String? expandedGroupId;
+
   /// User overrides of system recommended keep (groupId → songId).
   final Map<String, String> keepOverrides;
   final bool isLoading;
@@ -135,35 +140,37 @@ class IntegrityUiState {
     return IntegrityUiState(
       groups: groups ?? this.groups,
       corrupted: corrupted ?? this.corrupted,
-      unknownPreview:
-          clearUnknown ? null : (unknownPreview ?? this.unknownPreview),
+      unknownPreview: clearUnknown
+          ? null
+          : (unknownPreview ?? this.unknownPreview),
       songById: songById ?? this.songById,
       analysisBySongId: analysisBySongId ?? this.analysisBySongId,
-      expandedGroupId:
-          clearExpanded ? null : (expandedGroupId ?? this.expandedGroupId),
+      expandedGroupId: clearExpanded
+          ? null
+          : (expandedGroupId ?? this.expandedGroupId),
       keepOverrides: keepOverrides ?? this.keepOverrides,
       isLoading: isLoading ?? this.isLoading,
       isResolving: isResolving ?? this.isResolving,
       libraryRoot: libraryRoot ?? this.libraryRoot,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
-      lastExportPath:
-          clearExport ? null : (lastExportPath ?? this.lastExportPath),
+      lastExportPath: clearExport
+          ? null
+          : (lastExportPath ?? this.lastExportPath),
     );
   }
 }
 
 final integrityUiProvider =
     NotifierProvider<IntegrityUiController, IntegrityUiState>(
-  IntegrityUiController.new,
-);
+      IntegrityUiController.new,
+    );
 
 /// Loads integrity data and dispatches resolve/quarantine jobs — no widget logic.
 class IntegrityUiController extends Notifier<IntegrityUiState> {
   @override
   IntegrityUiState build() => const IntegrityUiState();
 
-  IIntegrityRepository get _integrity =>
-      ref.read(integrityRepositoryProvider);
+  IIntegrityRepository get _integrity => ref.read(integrityRepositoryProvider);
 
   void setLibraryRoot(String value) {
     state = state.copyWith(libraryRoot: value, clearUnknown: true);
@@ -171,14 +178,14 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
 
   void toggleExpanded(String groupId) {
     state = state.copyWith(
-      expandedGroupId:
-          state.expandedGroupId == groupId ? null : groupId,
+      expandedGroupId: state.expandedGroupId == groupId ? null : groupId,
       clearExpanded: state.expandedGroupId == groupId,
     );
   }
 
   void overrideKeep({required String groupId, required String songId}) {
-    final next = Map<String, String>.from(state.keepOverrides)..[groupId] = songId;
+    final next = Map<String, String>.from(state.keepOverrides)
+      ..[groupId] = songId;
     state = state.copyWith(
       keepOverrides: next,
       groups: [
@@ -218,18 +225,22 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
     final songs = songsResult.fold<List<Song>>((_) => const [], (s) => s);
     final songById = {for (final s in songs) s.id: s};
 
-    final analysesResult =
-        await _integrity.listAnalyses(limit: 5000).run();
-    final analyses =
-        analysesResult.fold<List<AudioAnalysis>>((_) => const [], (a) => a);
+    final analysesResult = await _integrity.listAnalyses(limit: 5000).run();
+    final analyses = analysesResult.fold<List<AudioAnalysis>>(
+      (_) => const [],
+      (a) => a,
+    );
     final analysisBySongId = {for (final a in analyses) a.songId: a};
 
-    final groupsResult =
-        await _integrity.listDuplicateGroups(limit: 5000).run();
-    final corruptedResult =
-        await _integrity.listCorruptedFiles(limit: 5000).run();
+    final groupsResult = await _integrity
+        .listDuplicateGroups(limit: 5000)
+        .run();
+    final corruptedResult = await _integrity
+        .listCorruptedFiles(limit: 5000)
+        .run();
 
-    final failure = groupsResult.fold<AppFailure?>((f) => f, (_) => null) ??
+    final failure =
+        groupsResult.fold<AppFailure?>((f) => f, (_) => null) ??
         corruptedResult.fold<AppFailure?>((f) => f, (_) => null);
     if (failure != null) {
       final message = FailureMapper.toUserMessage(failure);
@@ -238,10 +249,12 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
       return;
     }
 
-    final rawGroups =
-        groupsResult.getOrElse((l) => throw StateError(l.message));
-    final corrupted =
-        corruptedResult.getOrElse((l) => throw StateError(l.message));
+    final rawGroups = groupsResult.getOrElse(
+      (l) => throw StateError(l.message),
+    );
+    final corrupted = corruptedResult.getOrElse(
+      (l) => throw StateError(l.message),
+    );
 
     final views = [
       for (final g in rawGroups)
@@ -269,14 +282,13 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
         .enqueueDuplicateDetection()
         .run();
     enqueued.match(
-      (failure) => ref.read(uiMessageProvider.notifier).show(
-            FailureMapper.toUserMessage(failure),
-            isError: true,
-          ),
+      (failure) => ref
+          .read(uiMessageProvider.notifier)
+          .show(FailureMapper.toUserMessage(failure), isError: true),
       (job) {
-        ref.read(uiMessageProvider.notifier).show(
-              'Duplicate detection job ${job.id.substring(0, 8)}… queued',
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show('Duplicate detection job ${job.id.substring(0, 8)}… queued');
         // Best-effort process so UI can refresh soon.
         ref.read(jobExecutorProvider).processPending(limit: 8).run().then((_) {
           refresh();
@@ -292,23 +304,22 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
     }
     final groupView = view.first;
     state = state.copyWith(isResolving: true);
-    final result = await ref.read(resolveDuplicatesUseCaseProvider).resolveGroup(
-          group: groupView.group,
-          keepSongId: groupView.keepSongId,
-        ).run();
+    final result = await ref
+        .read(resolveDuplicatesUseCaseProvider)
+        .resolveGroup(group: groupView.group, keepSongId: groupView.keepSongId)
+        .run();
     result.match(
       (failure) {
         state = state.copyWith(isResolving: false);
-        ref.read(uiMessageProvider.notifier).show(
-              FailureMapper.toUserMessage(failure),
-              isError: true,
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show(FailureMapper.toUserMessage(failure), isError: true);
       },
       (count) {
         state = state.copyWith(isResolving: false);
-        ref.read(uiMessageProvider.notifier).show(
-              'Queued $count quarantine job(s). Processing…',
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show('Queued $count quarantine job(s). Processing…');
         ref.read(jobExecutorProvider).processPending(limit: 64).run().then((_) {
           refresh();
         });
@@ -329,17 +340,18 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
     result.match(
       (failure) {
         state = state.copyWith(isResolving: false);
-        ref.read(uiMessageProvider.notifier).show(
-              FailureMapper.toUserMessage(failure),
-              isError: true,
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show(FailureMapper.toUserMessage(failure), isError: true);
       },
       (count) {
         state = state.copyWith(isResolving: false);
-        ref.read(uiMessageProvider.notifier).show(
-              'Auto-resolve queued $count quarantine job(s).',
-            );
-        ref.read(jobExecutorProvider).processPending(limit: 128).run().then((_) {
+        ref
+            .read(uiMessageProvider.notifier)
+            .show('Auto-resolve queued $count quarantine job(s).');
+        ref.read(jobExecutorProvider).processPending(limit: 128).run().then((
+          _,
+        ) {
           refresh();
         });
       },
@@ -347,25 +359,27 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
   }
 
   Future<void> ignoreCorrupted(CorruptedFileLog log) async {
-    final result =
-        await ref.read(handleCorruptedFileUseCaseProvider).ignore(log).run();
+    final result = await ref
+        .read(handleCorruptedFileUseCaseProvider)
+        .ignore(log)
+        .run();
     result.match(
-      (failure) => ref.read(uiMessageProvider.notifier).show(
-            FailureMapper.toUserMessage(failure),
-            isError: true,
-          ),
+      (failure) => ref
+          .read(uiMessageProvider.notifier)
+          .show(FailureMapper.toUserMessage(failure), isError: true),
       (_) => refresh(),
     );
   }
 
   Future<void> deleteCorrupted(CorruptedFileLog log) async {
-    final result =
-        await ref.read(handleCorruptedFileUseCaseProvider).delete(log).run();
+    final result = await ref
+        .read(handleCorruptedFileUseCaseProvider)
+        .delete(log)
+        .run();
     result.match(
-      (failure) => ref.read(uiMessageProvider.notifier).show(
-            FailureMapper.toUserMessage(failure),
-            isError: true,
-          ),
+      (failure) => ref
+          .read(uiMessageProvider.notifier)
+          .show(FailureMapper.toUserMessage(failure), isError: true),
       (_) {
         ref.read(uiMessageProvider.notifier).show('Quarantine job queued');
         ref.read(jobExecutorProvider).processPending(limit: 8).run().then((_) {
@@ -381,10 +395,9 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
         .attemptRepair(log)
         .run();
     result.match(
-      (failure) => ref.read(uiMessageProvider.notifier).show(
-            FailureMapper.toUserMessage(failure),
-            isError: true,
-          ),
+      (failure) => ref
+          .read(uiMessageProvider.notifier)
+          .show(FailureMapper.toUserMessage(failure), isError: true),
       (_) {},
     );
   }
@@ -402,10 +415,9 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
           : state.libraryRoot.trim(),
     );
     result.match(
-      (failure) => ref.read(uiMessageProvider.notifier).show(
-            FailureMapper.toUserMessage(failure),
-            isError: true,
-          ),
+      (failure) => ref
+          .read(uiMessageProvider.notifier)
+          .show(FailureMapper.toUserMessage(failure), isError: true),
       (preview) => state = state.copyWith(unknownPreview: preview),
     );
   }
@@ -419,14 +431,13 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
         .read(applyOrganizationUseCaseProvider)(preview: preview)
         .run();
     result.match(
-      (failure) => ref.read(uiMessageProvider.notifier).show(
-            FailureMapper.toUserMessage(failure),
-            isError: true,
-          ),
+      (failure) => ref
+          .read(uiMessageProvider.notifier)
+          .show(FailureMapper.toUserMessage(failure), isError: true),
       (applyResult) {
-        ref.read(uiMessageProvider.notifier).show(
-              'Moved ${applyResult.appliedCount} unknown track(s)',
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show('Moved ${applyResult.appliedCount} unknown track(s)');
         state = state.copyWith(clearUnknown: true);
         refresh();
       },
@@ -436,7 +447,9 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
   Future<void> exportUnknownList({required bool asJson}) async {
     final preview = state.unknownPreview;
     if (preview == null || preview.changes.isEmpty) {
-      ref.read(uiMessageProvider.notifier).show(
+      ref
+          .read(uiMessageProvider.notifier)
+          .show(
             'Nothing to export — preview unknown songs first.',
             isError: true,
           );
@@ -459,23 +472,22 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
               'proposedPath': c.proposedPath,
             },
         ];
-        await file.writeAsString(const JsonEncoder.withIndent('  ').convert(payload));
+        await file.writeAsString(
+          const JsonEncoder.withIndent('  ').convert(payload),
+        );
       } else {
         final buf = StringBuffer('songId,currentPath,proposedPath\n');
         for (final c in preview.changes) {
-          buf.writeln(
-            '"${c.songId}","${c.currentPath}","${c.proposedPath}"',
-          );
+          buf.writeln('"${c.songId}","${c.currentPath}","${c.proposedPath}"');
         }
         await file.writeAsString(buf.toString());
       }
       state = state.copyWith(lastExportPath: file.path);
       ref.read(uiMessageProvider.notifier).show('Exported to ${file.path}');
     } catch (error) {
-      ref.read(uiMessageProvider.notifier).show(
-            'Export failed: $error',
-            isError: true,
-          );
+      ref
+          .read(uiMessageProvider.notifier)
+          .show('Export failed: $error', isError: true);
     }
   }
 
@@ -485,7 +497,8 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
     required Map<String, AudioAnalysis> analysisBySongId,
     String? keepOverride,
   }) {
-    final keep = keepOverride ??
+    final keep =
+        keepOverride ??
         group.recommendedSongId ??
         (group.members.isEmpty ? '' : group.members.first.songId);
     return DuplicateGroupView(
