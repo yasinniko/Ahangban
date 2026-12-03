@@ -18,6 +18,13 @@ class HandleCorruptedFileUseCase {
     this._logger,
   ) : _uuid = const Uuid();
 
+  HandleCorruptedFileUseCase.forTesting(
+    this._integrity,
+    this._jobQueue,
+    this._logger, {
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid();
+
   final IIntegrityRepository _integrity;
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;

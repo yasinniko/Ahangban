@@ -21,6 +21,14 @@ class ResolveDuplicatesUseCase {
     this._logger,
   ) : _uuid = const Uuid();
 
+  ResolveDuplicatesUseCase.forTesting(
+    this._integrity,
+    this._library,
+    this._jobQueue,
+    this._logger, {
+    Uuid? uuid,
+  }) : _uuid = uuid ?? const Uuid();
+
   final IIntegrityRepository _integrity;
   final IMusicLibraryRepository _library;
   final IJobQueueRepository _jobQueue;
