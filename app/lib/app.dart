@@ -17,7 +17,7 @@ class MuseSyncApp extends ConsumerWidget {
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
         return MaterialApp.router(
-          title: 'MuseSync',
+          title: 'آهنگ‌بان',
           debugShowCheckedModeBanner: false,
           routerConfig: appRouter,
           themeMode: themeMode,

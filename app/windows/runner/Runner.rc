@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "MuseSync" "\0"
-            VALUE "FileDescription", "MuseSync music library manager" "\0"
+            VALUE "CompanyName", "Ahangban" "\0"
+            VALUE "FileDescription", "آهنگ‌بان - مدیریت کتابخانه موسیقی (Ahangban)" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "musesync" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 MuseSync. All rights reserved." "\0"
-            VALUE "OriginalFilename", "musesync.exe" "\0"
-            VALUE "ProductName", "MuseSync" "\0"
+            VALUE "InternalName", "ahangban" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Ahangban. All rights reserved." "\0"
+            VALUE "OriginalFilename", "ahangban.exe" "\0"
+            VALUE "ProductName", "آهنگ‌بان (Ahangban)" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
