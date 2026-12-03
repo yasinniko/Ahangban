@@ -53,14 +53,14 @@ jobs:
         working-directory: ./app
         run: flutter test
 
-      - name: Run Rust Cargo Check
+      - name: Run Rust Cargo Test
         working-directory: ./app/rust
-        run: cargo check
+        run: cargo test
 
   build-windows:
     name: Build Release (Windows)
     needs: test
-    if: github.ref == 'refs/heads/master'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     runs-on: windows-latest
     steps:
       - name: Checkout Repository
@@ -87,7 +87,7 @@ jobs:
   build-linux:
     name: Build Release (Linux .deb)
     needs: test
-    if: github.ref == 'refs/heads/master'
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repository
