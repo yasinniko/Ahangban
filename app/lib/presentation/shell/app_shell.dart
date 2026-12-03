@@ -149,7 +149,7 @@ class AppShell extends ConsumerWidget {
           children: const [
             Padding(
               padding: EdgeInsets.fromLTRB(16, 24, 16, 12),
-              child: Text('MuseSync'),
+              child: Text('آهنگ‌بان'),
             ),
             NavigationDrawerDestination(
               icon: Icon(Icons.dashboard_outlined),
@@ -253,7 +253,7 @@ class AppShell extends ConsumerWidget {
       2 => 'Library',
       3 => 'Organize',
       4 => 'Integrity',
-      _ => 'MuseSync',
+      _ => 'آهنگ‌بان',
     };
   }
 }

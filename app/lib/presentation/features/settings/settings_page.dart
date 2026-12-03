@@ -242,14 +242,14 @@ class _SettingsForm extends ConsumerWidget {
         isError: true,
       ),
       (_) {
-        messages.show('Database restored. Please restart MuseSync.');
+        messages.show('Database restored. Please restart Ahangban.');
         showDialog<void>(
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
             title: const Text('Restart required'),
             content: const Text(
-              'Close and reopen MuseSync to load the restored database.',
+              'Close and reopen Ahangban to load the restored database.',
             ),
             actions: [
               FilledButton(

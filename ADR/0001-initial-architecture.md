@@ -4,7 +4,7 @@
 Proposed (Foundation Docs)
 
 ## Context
-MuseSync must be a production-grade, offline-first music library manager and metadata repair tool.
+Ahangban must be a production-grade, offline-first music library manager and metadata repair tool.
 
 We need strict architectural boundaries so future development does not accidentally break stability, compatibility, or performance.
 

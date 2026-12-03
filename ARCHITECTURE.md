@@ -1,4 +1,4 @@
-# MuseSync Architecture
+# Ahangban Architecture
 
 ## Tech Stack
 - Flutter (UI)
@@ -25,7 +25,7 @@ Every online provider (Spotify, MusicBrainz, etc.) must be implemented as a Plug
 
 Plugin interface responsibilities:
 - Fetch provider data (search, lookup, and enrichment).
-- Translate provider responses into MuseSync domain models or provider-neutral DTOs.
+- Translate provider responses into Ahangban domain models or provider-neutral DTOs.
 - Provide metadata confidence signals for conflict resolution.
 
 ### Offline-First

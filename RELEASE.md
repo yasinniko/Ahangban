@@ -1,4 +1,4 @@
-# MuseSync Release Builds (Phase 11)
+# Ahangban Release Builds (Phase 11)
 
 ## Prerequisites
 
@@ -28,7 +28,7 @@ Optional flags:
 
 Outputs:
 
-- `dist/windows/MuseSync/` — runnable release folder (`musesync.exe`)
+- `dist/windows/Ahangban/` — runnable release folder (`ahangban.exe`)
 - `dist/windows/symbols/` — obfuscation debug info (keep private for crash symbolication)
 
 ## Linux (.deb for Debian / Ubuntu / XFCE)
@@ -47,7 +47,7 @@ SKIP_DEB=1 ./scripts/build_linux.sh   # bundle only, no .deb
 
 Outputs:
 
-- `dist/linux/MuseSync/` — Flutter Linux bundle
+- `dist/linux/Ahangban/` — Flutter Linux bundle
 - `dist/linux/musesync_1.0.0-1_amd64.deb` — Debian package under `/opt/musesync`
 - `dist/linux/symbols/` — split debug info
 

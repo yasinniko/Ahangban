@@ -1,7 +1,7 @@
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=MuseSync
+Name=Ahangban
 GenericName=Music Library Manager
 Comment=Offline-first music library manager and metadata repair tool
 Exec=musesync

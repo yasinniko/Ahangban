@@ -1,4 +1,4 @@
-# MuseSync Coding Standards
+# Ahangban Coding Standards
 
 ## Core Rules
 - No business logic inside widgets.
