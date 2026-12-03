@@ -82,6 +82,62 @@ void main() {
       expect(updatedState.groups, isEmpty);
     });
 
+    test(
+      'Low-confidence group (durationBitrate) is rejected by ResolveDuplicatesUseCase',
+      () async {
+        final s1 = Song(
+          id: 's1',
+          filePath: '/music/track1.mp3',
+          title: 'Track 1',
+        );
+        final s2 = Song(
+          id: 's2',
+          filePath: '/music/track2.mp3',
+          title: 'Track 2',
+        );
+        await musicLibraryRepo.upsertSong(s1).run();
+        await musicLibraryRepo.upsertSong(s2).run();
+
+        final lowConfGroup = DuplicateGroup(
+          id: 'g_low',
+          matchStrategy: DuplicateMatchStrategy.durationBitrate,
+          createdAt: DateTime.now(),
+          members: const [
+            DuplicateGroupMember(
+              songId: 's1',
+              qualityScore: 80,
+              isRecommended: true,
+            ),
+            DuplicateGroupMember(
+              songId: 's2',
+              qualityScore: 80,
+              isRecommended: false,
+            ),
+          ],
+          recommendedSongId: 's1',
+        );
+
+        final resolver = ResolveDuplicatesUseCase.forTesting(
+          integrityRepo,
+          musicLibraryRepo,
+          jobQueueRepo,
+          logger,
+        );
+
+        final result = await resolver
+            .resolveGroup(group: lowConfGroup, keepSongId: 's1')
+            .run();
+        expect(result.isLeft(), true);
+        result.match(
+          (failure) => expect(
+            failure.message,
+            contains('Low-confidence duplicate group'),
+          ),
+          (_) => fail('Should not resolve low-confidence group'),
+        );
+      },
+    );
+
     testWidgets(
       'Duplicate groups render and resolution shows confirmation dialog',
       (WidgetTester tester) async {

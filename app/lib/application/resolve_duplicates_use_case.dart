@@ -41,6 +41,14 @@ class ResolveDuplicatesUseCase {
     required String keepSongId,
   }) {
     return TaskEither(() async {
+      if (group.matchStrategy == DuplicateMatchStrategy.durationBitrate) {
+        return const Left(
+          ValidationFailure(
+            'Low-confidence duplicate group (duration/bitrate only) cannot be resolved automatically to prevent data loss.',
+          ),
+        );
+      }
+
       var enqueued = 0;
       for (final member in group.members) {
         if (member.songId == keepSongId) {

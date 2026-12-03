@@ -222,6 +222,8 @@ class _DuplicateGroupTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isLowConfidence =
+        view.group.matchStrategy == DuplicateMatchStrategy.durationBitrate;
     final keep =
         view.members.where((m) => m.isUserKeep).firstOrNull ??
         (view.members.isEmpty ? null : view.members.first);
@@ -237,16 +239,32 @@ class _DuplicateGroupTile extends StatelessWidget {
               '${view.group.matchStrategy.name} • ${view.members.length} files',
             ),
             subtitle: Text(
-              keep == null
-                  ? 'No keep candidate'
-                  : 'Keep: ${keep.title} (${p.basename(keep.filePath)})',
+              isLowConfidence
+                  ? 'Similar files (duration/bitrate match only)'
+                  : (keep == null
+                        ? 'No keep candidate'
+                        : 'Keep: ${keep.title} (${p.basename(keep.filePath)})'),
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
-            trailing: FilledButton.tonal(
-              onPressed: resolving ? null : onResolve,
-              child: const Text('Resolve'),
-            ),
+            trailing: isLowConfidence
+                ? Tooltip(
+                    message:
+                        'Low-confidence match (duration/bitrate only). Automatic resolution disabled.',
+                    child: Chip(
+                      avatar: Icon(
+                        Icons.warning_amber_rounded,
+                        size: 16,
+                        color: theme.colorScheme.onErrorContainer,
+                      ),
+                      label: const Text('Similar, low confidence'),
+                      backgroundColor: theme.colorScheme.errorContainer,
+                    ),
+                  )
+                : FilledButton.tonal(
+                    onPressed: resolving ? null : onResolve,
+                    child: const Text('Resolve'),
+                  ),
           ),
           if (expanded)
             Padding(
@@ -256,6 +274,7 @@ class _DuplicateGroupTile extends StatelessWidget {
                   for (final member in view.members)
                     _MemberDiffCard(
                       member: member,
+                      isLowConfidence: isLowConfidence,
                       onSelectKeep: () => onKeep(member.songId),
                     ),
                 ],
@@ -298,9 +317,14 @@ class _DuplicateGroupTile extends StatelessWidget {
 }
 
 class _MemberDiffCard extends StatelessWidget {
-  const _MemberDiffCard({required this.member, required this.onSelectKeep});
+  const _MemberDiffCard({
+    required this.member,
+    required this.isLowConfidence,
+    required this.onSelectKeep,
+  });
 
   final DuplicateMemberView member;
+  final bool isLowConfidence;
   final VoidCallback onSelectKeep;
 
   @override
@@ -315,12 +339,12 @@ class _MemberDiffCard extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: selected
+          color: selected && !isLowConfidence
               ? theme.colorScheme.primary
               : theme.colorScheme.outlineVariant,
-          width: selected ? 2 : 1,
+          width: selected && !isLowConfidence ? 2 : 1,
         ),
-        color: selected
+        color: selected && !isLowConfidence
             ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35)
             : null,
       ),
@@ -337,7 +361,7 @@ class _MemberDiffCard extends StatelessWidget {
                   ),
                 ),
               ),
-              if (member.isRecommended)
+              if (member.isRecommended && !isLowConfidence)
                 const Padding(
                   padding: EdgeInsets.only(right: 8),
                   child: Chip(
@@ -346,10 +370,11 @@ class _MemberDiffCard extends StatelessWidget {
                     avatar: Icon(Icons.star, size: 16),
                   ),
                 ),
-              TextButton(
-                onPressed: selected ? null : onSelectKeep,
-                child: Text(selected ? 'Keeping' : 'Keep this'),
-              ),
+              if (!isLowConfidence)
+                TextButton(
+                  onPressed: selected ? null : onSelectKeep,
+                  child: Text(selected ? 'Keeping' : 'Keep this'),
+                ),
             ],
           ),
           Text(
