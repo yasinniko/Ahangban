@@ -372,6 +372,19 @@ class IntegrityUiController extends Notifier<IntegrityUiState> {
   }
 
   Future<void> deleteCorrupted(CorruptedFileLog log) async {
+    final file = File(log.filePath);
+    if (!file.existsSync()) {
+      ref
+          .read(uiMessageProvider.notifier)
+          .show(
+            'File no longer exists on disk: ${p.basename(log.filePath)}',
+            isError: true,
+          );
+      await ref.read(handleCorruptedFileUseCaseProvider).ignore(log).run();
+      refresh();
+      return;
+    }
+
     final result = await ref
         .read(handleCorruptedFileUseCaseProvider)
         .delete(log)

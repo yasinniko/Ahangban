@@ -13,14 +13,13 @@ class CorruptedFilesPage extends ConsumerWidget {
     final state = ref.watch(integrityUiProvider);
     final items = state.corrupted;
 
+    if (state.isLoading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+
     if (items.isEmpty) {
-      return Center(
-        child: Text(
-          state.isLoading
-              ? 'Loading corruption logs…'
-              : 'No corrupted files logged.',
-          textAlign: TextAlign.center,
-        ),
+      return const Center(
+        child: Text('No corrupted files logged.', textAlign: TextAlign.center),
       );
     }
 
@@ -30,9 +29,9 @@ class CorruptedFilesPage extends ConsumerWidget {
       itemBuilder: (context, index) {
         final log = items[index];
         return _CorruptedTile(
+          key: ValueKey(log.id),
           log: log,
-          onDelete: () =>
-              ref.read(integrityUiProvider.notifier).deleteCorrupted(log),
+          onDelete: () => _confirmDelete(context, ref, log),
           onIgnore: () =>
               ref.read(integrityUiProvider.notifier).ignoreCorrupted(log),
           onRepair: () =>
@@ -41,10 +40,66 @@ class CorruptedFilesPage extends ConsumerWidget {
       },
     );
   }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    WidgetRef ref,
+    CorruptedFileLog log,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Confirm Quarantine / Delete'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'The following corrupted file will be moved to quarantine (.musesync-trash):\n',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              Text(
+                '• ${p.basename(log.filePath)}',
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
+              Text(log.filePath, style: const TextStyle(fontSize: 12)),
+              const SizedBox(height: 12),
+              Text(
+                'Reasons: ${log.reasons.join(", ")}',
+                style: const TextStyle(fontSize: 12, color: Colors.red),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'Note: This action is reversible via the Job Queue (Undo).',
+                style: TextStyle(fontStyle: FontStyle.italic, fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            key: const Key('confirmDeleteCorruptedButton'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Quarantine'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      ref.read(integrityUiProvider.notifier).deleteCorrupted(log);
+    }
+  }
 }
 
 class _CorruptedTile extends StatelessWidget {
   const _CorruptedTile({
+    super.key,
     required this.log,
     required this.onDelete,
     required this.onIgnore,
@@ -59,6 +114,8 @@ class _CorruptedTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final detectedAtStr = log.detectedAt.toLocal().toString().split('.').first;
+
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       color: theme.colorScheme.errorContainer.withValues(alpha: 0.35),
@@ -67,19 +124,28 @@ class _CorruptedTile extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              p.basename(log.filePath),
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    p.basename(log.filePath),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                Text(
+                  detectedAtStr,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 4),
             Text(log.filePath, style: theme.textTheme.bodySmall),
             const SizedBox(height: 8),
-            Text(
-              'Corruption',
-              style: theme.textTheme.labelLarge,
-            ),
+            Text('Corruption Reasons', style: theme.textTheme.labelLarge),
             const SizedBox(height: 4),
             Wrap(
               spacing: 6,
@@ -109,11 +175,13 @@ class _CorruptedTile extends StatelessWidget {
               spacing: 8,
               children: [
                 FilledButton.tonalIcon(
+                  key: ValueKey('deleteCorrupted_${log.id}'),
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline),
                   label: const Text('Delete'),
                 ),
                 OutlinedButton.icon(
+                  key: ValueKey('ignoreCorrupted_${log.id}'),
                   onPressed: onIgnore,
                   icon: const Icon(Icons.visibility_off_outlined),
                   label: const Text('Ignore'),
