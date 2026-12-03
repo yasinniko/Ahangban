@@ -22,13 +22,11 @@ try {
 
     $skipCount = 0
     foreach ($line in $testOutput) {
-        if ($line -match "~(\d+):\s+\d+\s+skipped tests") {
+        if ($line -match "~\s*(\d+)\s*:") {
             $skipCount = [int]$matches[1]
-            break
         }
-        if ($line -match "~(\d+)\s+skipped") {
-             $skipCount = [int]$matches[1]
-             break
+        if ($line -match "(\d+)\s+skipped") {
+            $skipCount = [int]$matches[1]
         }
     }
     if ($LASTEXITCODE -ne 0) { throw "flutter test failed" }
