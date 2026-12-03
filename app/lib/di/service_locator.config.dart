@@ -52,6 +52,7 @@ import '../domain/repositories/i_job_queue_repository.dart' as _i854;
 import '../domain/repositories/i_music_library_repository.dart' as _i294;
 import '../domain/repositories/i_settings_repository.dart' as _i881;
 import '../domain/repositories/i_tag_editor_repository.dart' as _i842;
+import '../domain/services/metadata_cleaning_service.dart' as _i486;
 
 extension GetItInjectableX on _i174.GetIt {
   // initializes the registration of main-scope dependencies inside of GetIt
@@ -89,6 +90,11 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.factory<_i280.ExecuteUndoUseCase>(
       () => _i280.ExecuteUndoUseCase(gh<_i842.ITagEditorRepository>()),
+    );
+    gh.lazySingleton<_i486.MetadataCleaningService>(
+      () => _i486.MetadataCleaningService(
+        config: gh<_i486.MetadataCleaningConfig>(),
+      ),
     );
     gh.lazySingleton<_i881.ISettingsRepository>(
       () => _i201.DriftSettingsRepository(
@@ -228,6 +234,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i405.MetadataPluginRegistry>(),
         gh<_i854.IJobQueueRepository>(),
         gh<_i412.AppLogger>(),
+        gh<_i486.MetadataCleaningService>(),
       ),
     );
     return this;

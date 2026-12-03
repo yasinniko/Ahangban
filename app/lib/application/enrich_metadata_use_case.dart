@@ -6,6 +6,7 @@ import 'package:app/domain/dtos/metadata_search_query.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
 import 'package:app/domain/repositories/i_music_library_repository.dart';
+import 'package:app/domain/services/metadata_cleaning_service.dart';
 import 'package:app/domain/services/metadata_enrichment_policy.dart';
 import 'package:app/domain/services/metadata_match_scorer.dart';
 import 'package:app/src/rust/api/audio_parser.dart';
@@ -25,8 +26,9 @@ class EnrichMetadataUseCase {
     this._plugins,
     this._jobQueue,
     this._logger,
-  ) : _fingerprintFn = generateAcousticFingerprint,
-      _policy = MetadataEnrichmentPolicy();
+    this._cleaner,
+  )   : _fingerprintFn = generateAcousticFingerprint,
+        _policy = MetadataEnrichmentPolicy();
 
   EnrichMetadataUseCase.forTesting(
     this._library,
@@ -34,14 +36,17 @@ class EnrichMetadataUseCase {
     this._jobQueue,
     this._logger,
     this._fingerprintFn, {
+    MetadataCleaningService? cleaner,
     MetadataEnrichmentPolicy? policy,
-  }) : _policy = policy ?? MetadataEnrichmentPolicy();
+  })  : _cleaner = cleaner ?? MetadataCleaningService(),
+        _policy = policy ?? MetadataEnrichmentPolicy();
 
   final IMusicLibraryRepository _library;
   final MetadataPluginRegistry _plugins;
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
   final FingerprintFn _fingerprintFn;
+  final MetadataCleaningService _cleaner;
   final MetadataEnrichmentPolicy _policy;
   final Uuid _uuid = const Uuid();
 
@@ -62,8 +67,16 @@ class EnrichMetadataUseCase {
           );
         }
 
+        // Clean query information for online lookup without touching original DB tag
+        final queryInfo = _cleaner.buildQueryInfo(
+          filePath: song.filePath,
+          rawTitle: song.title,
+          rawArtist: song.artistName,
+        );
+
         final query = MetadataSearchQuery(
-          title: song.title,
+          title: queryInfo.cleanedTitle ?? song.title,
+          artistName: queryInfo.cleanedArtist,
           filePath: song.filePath,
           fingerprint: fp?.fingerprint,
           durationSecs: fp?.durationSecs.round(),
