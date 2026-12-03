@@ -1,4 +1,5 @@
 import 'package:app/presentation/providers/app_providers.dart';
+import 'package:app/presentation/providers/settings_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -46,7 +47,14 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   Widget build(BuildContext context) {
     final page = ref.watch(libraryPagingProvider);
     final scanState = ref.watch(scanNotifierProvider);
+    final asyncSettings = ref.watch(settingsProvider);
     final songs = page.songs;
+
+    asyncSettings.whenData((settings) {
+      if (_pathController.text.isEmpty && settings.libraryPath.isNotEmpty) {
+        _pathController.text = settings.libraryPath;
+      }
+    });
 
     return Column(
       children: [
