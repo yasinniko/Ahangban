@@ -1,3 +1,6 @@
+import 'dart:io';
+
+import 'package:app/application/scan_and_enqueue_use_case.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/data/job_queue/job_executor.dart';
 import 'package:app/di/service_locator.dart';
@@ -27,24 +30,26 @@ final jobsStreamProvider = StreamProvider<List<Job>>((ref) {
   return ref.watch(jobQueueRepositoryProvider).watchJobs();
 });
 
-final jobsByStatusProvider =
-    Provider.family<AsyncValue<List<Job>>, JobStatus?>((ref, status) {
-  final asyncJobs = ref.watch(jobsStreamProvider);
-  return asyncJobs.whenData((jobs) {
-    if (status == null) {
-      return jobs;
-    }
-    return jobs.where((job) => job.status == status).toList(growable: false);
-  });
-});
+final jobsByStatusProvider = Provider.family<AsyncValue<List<Job>>, JobStatus?>(
+  (ref, status) {
+    final asyncJobs = ref.watch(jobsStreamProvider);
+    return asyncJobs.whenData((jobs) {
+      if (status == null) {
+        return jobs;
+      }
+      return jobs.where((job) => job.status == status).toList(growable: false);
+    });
+  },
+);
 
 /// Live library songs (bounded watch; UI still virtualizes).
 final songsStreamProvider = StreamProvider<List<Song>>((ref) {
   return ref.watch(musicLibraryRepositoryProvider).watchSongs();
 });
 
-final jobActionsProvider =
-    NotifierProvider<JobActionsController, void>(JobActionsController.new);
+final jobActionsProvider = NotifierProvider<JobActionsController, void>(
+  JobActionsController.new,
+);
 
 /// Presentation controller for job queue mutations (no widget business logic).
 class JobActionsController extends Notifier<void> {
@@ -98,12 +103,13 @@ class JobActionsController extends Notifier<void> {
       runnable = enqueued.getOrElse((l) => throw StateError(l.message));
     }
 
-    final executed = await ref.read(jobExecutorProvider).execute(runnable).run();
+    final executed = await ref
+        .read(jobExecutorProvider)
+        .execute(runnable)
+        .run();
     executed.match(
-      (failure) => _messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
+      (failure) =>
+          _messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (_) => _messages.show(
         'Undo completed for ${payload.songId.substring(0, 8)}…',
       ),
@@ -113,10 +119,8 @@ class JobActionsController extends Notifier<void> {
   Future<void> _run(AppTask<Job> task) async {
     final result = await task.run();
     result.match(
-      (failure) => _messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
+      (failure) =>
+          _messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (job) => _messages.show(
         'Job ${job.id.substring(0, 8)}… is now ${job.status.name}',
       ),
@@ -126,8 +130,8 @@ class JobActionsController extends Notifier<void> {
 
 final libraryPagingProvider =
     NotifierProvider<LibraryPagingController, LibraryPageState>(
-  LibraryPagingController.new,
-);
+      LibraryPagingController.new,
+    );
 
 class LibraryPageState {
   const LibraryPageState({
@@ -194,10 +198,9 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
           isLoading: false,
           errorMessage: FailureMapper.toUserMessage(failure),
         );
-        ref.read(uiMessageProvider.notifier).show(
-              FailureMapper.toUserMessage(failure),
-              isError: true,
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show(FailureMapper.toUserMessage(failure), isError: true);
       },
       (songs) {
         state = state.copyWith(
@@ -224,10 +227,9 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
           isLoading: false,
           errorMessage: FailureMapper.toUserMessage(failure),
         );
-        ref.read(uiMessageProvider.notifier).show(
-              FailureMapper.toUserMessage(failure),
-              isError: true,
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show(FailureMapper.toUserMessage(failure), isError: true);
       },
       (page) {
         state = state.copyWith(
@@ -237,5 +239,164 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
         );
       },
     );
+  }
+}
+
+final scanAndEnqueueUseCaseProvider = Provider<ScanAndEnqueueUseCase>(
+  (ref) => getIt<ScanAndEnqueueUseCase>(),
+);
+
+class ScanState {
+  const ScanState({
+    this.isScanning = false,
+    this.enqueuedCount = 0,
+    this.pendingJobs = 0,
+    this.runningJobs = 0,
+    this.completedJobs = 0,
+    this.failedJobs = 0,
+    this.errorMessage,
+  });
+
+  final bool isScanning;
+  final int enqueuedCount;
+  final int pendingJobs;
+  final int runningJobs;
+  final int completedJobs;
+  final int failedJobs;
+  final String? errorMessage;
+
+  ScanState copyWith({
+    bool? isScanning,
+    int? enqueuedCount,
+    int? pendingJobs,
+    int? runningJobs,
+    int? completedJobs,
+    int? failedJobs,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return ScanState(
+      isScanning: isScanning ?? this.isScanning,
+      enqueuedCount: enqueuedCount ?? this.enqueuedCount,
+      pendingJobs: pendingJobs ?? this.pendingJobs,
+      runningJobs: runningJobs ?? this.runningJobs,
+      completedJobs: completedJobs ?? this.completedJobs,
+      failedJobs: failedJobs ?? this.failedJobs,
+      errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+    );
+  }
+}
+
+final scanNotifierProvider = NotifierProvider<ScanController, ScanState>(
+  ScanController.new,
+);
+
+class ScanController extends Notifier<ScanState> {
+  bool _isCancelled = false;
+
+  @override
+  ScanState build() {
+    ref.onDispose(() {
+      _isCancelled = true;
+    });
+    return const ScanState();
+  }
+
+  Future<void> startScan(String rootPath) async {
+    if (state.isScanning) {
+      return;
+    }
+
+    final trimmed = rootPath.trim();
+    if (trimmed.isEmpty) {
+      const msg = 'Directory path cannot be empty.';
+      state = state.copyWith(errorMessage: msg);
+      ref.read(uiMessageProvider.notifier).show(msg, isError: true);
+      return;
+    }
+
+    final dir = Directory(trimmed);
+    if (!dir.existsSync()) {
+      final msg = 'Directory does not exist: $trimmed';
+      state = state.copyWith(errorMessage: msg);
+      ref.read(uiMessageProvider.notifier).show(msg, isError: true);
+      return;
+    }
+
+    _isCancelled = false;
+    state = const ScanState(isScanning: true);
+
+    final useCase = ref.read(scanAndEnqueueUseCaseProvider);
+    final scanResult = await useCase(trimmed).run();
+
+    await scanResult.match(
+      (failure) async {
+        final msg = FailureMapper.toUserMessage(failure);
+        state = state.copyWith(isScanning: false, errorMessage: msg);
+        ref.read(uiMessageProvider.notifier).show(msg, isError: true);
+      },
+      (count) async {
+        state = state.copyWith(enqueuedCount: count);
+        ref
+            .read(uiMessageProvider.notifier)
+            .show('Enqueued $count audio parse job(s).');
+
+        final executor = ref.read(jobExecutorProvider);
+        final repo = ref.read(jobQueueRepositoryProvider);
+
+        while (!_isCancelled) {
+          final jobsResult = await repo.listJobs().run();
+          final jobs = jobsResult.getOrElse((_) => []);
+
+          final pending = jobs
+              .where((j) => j.status == JobStatus.pending)
+              .length;
+          final running = jobs
+              .where((j) => j.status == JobStatus.running)
+              .length;
+          final completed = jobs
+              .where((j) => j.status == JobStatus.completed)
+              .length;
+          final failed = jobs.where((j) => j.status == JobStatus.failed).length;
+
+          state = state.copyWith(
+            pendingJobs: pending,
+            runningJobs: running,
+            completedJobs: completed,
+            failedJobs: failed,
+          );
+
+          if (pending == 0 && running == 0) {
+            break;
+          }
+
+          final processed = await executor.processPending(limit: 32).run();
+          final batchCount = processed.getOrElse((_) => 0);
+
+          if (batchCount == 0) {
+            await Future.delayed(const Duration(milliseconds: 50));
+          }
+        }
+
+        if (_isCancelled) {
+          ref
+              .read(uiMessageProvider.notifier)
+              .show('Scan processing stopped by user.');
+        } else {
+          ref
+              .read(uiMessageProvider.notifier)
+              .show('Scan and processing completed.');
+        }
+
+        state = state.copyWith(isScanning: false);
+        ref.invalidate(libraryPagingProvider);
+        ref.invalidate(songsStreamProvider);
+      },
+    );
+  }
+
+  void cancelScan() {
+    _isCancelled = true;
+    state = state.copyWith(isScanning: false);
   }
 }

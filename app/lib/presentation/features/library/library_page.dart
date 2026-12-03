@@ -2,7 +2,7 @@ import 'package:app/presentation/providers/app_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-/// Virtualized library foundation with lazy page loading.
+/// Virtualized library foundation with lazy page loading and folder scan UI.
 class LibraryPage extends ConsumerStatefulWidget {
   const LibraryPage({super.key});
 
@@ -12,6 +12,7 @@ class LibraryPage extends ConsumerStatefulWidget {
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
   final _controller = ScrollController();
+  final _pathController = TextEditingController();
 
   @override
   void initState() {
@@ -27,6 +28,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     _controller
       ..removeListener(_onScroll)
       ..dispose();
+    _pathController.dispose();
     super.dispose();
   }
 
@@ -43,8 +45,97 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   @override
   Widget build(BuildContext context) {
     final page = ref.watch(libraryPagingProvider);
+    final scanState = ref.watch(scanNotifierProvider);
     final songs = page.songs;
 
+    return Column(
+      children: [
+        Card(
+          margin: const EdgeInsets.all(12),
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('scanPathTextField'),
+                        controller: _pathController,
+                        enabled: !scanState.isScanning,
+                        decoration: const InputDecoration(
+                          labelText: 'Music Directory Path',
+                          hintText: 'Enter folder path to scan...',
+                          isDense: true,
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      key: const Key('startScanButton'),
+                      onPressed: scanState.isScanning
+                          ? null
+                          : () {
+                              ref
+                                  .read(scanNotifierProvider.notifier)
+                                  .startScan(_pathController.text);
+                            },
+                      icon: const Icon(Icons.search),
+                      label: const Text('Scan'),
+                    ),
+                    if (scanState.isScanning) ...[
+                      const SizedBox(width: 8),
+                      OutlinedButton.icon(
+                        key: const Key('stopScanButton'),
+                        onPressed: () {
+                          ref.read(scanNotifierProvider.notifier).cancelScan();
+                        },
+                        icon: const Icon(Icons.stop),
+                        label: const Text('Stop'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                if (scanState.isScanning || scanState.enqueuedCount > 0) ...[
+                  const SizedBox(height: 8),
+                  if (scanState.isScanning) const LinearProgressIndicator(),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 4,
+                    children: [
+                      Text('Enqueued: ${scanState.enqueuedCount}'),
+                      Text('Pending: ${scanState.pendingJobs}'),
+                      Text('Running: ${scanState.runningJobs}'),
+                      Text('Completed: ${scanState.completedJobs}'),
+                      Text('Failed: ${scanState.failedJobs}'),
+                    ],
+                  ),
+                ],
+                if (scanState.errorMessage != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    scanState.errorMessage!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+        Expanded(child: _buildLibraryContent(page, songs)),
+      ],
+    );
+  }
+
+  Widget _buildLibraryContent(LibraryPageState page, List<dynamic> songs) {
     if (songs.isEmpty && page.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
