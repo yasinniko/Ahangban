@@ -520,3 +520,73 @@ fn hash_bytes_streaming(path: &Path) -> Result<String, String> {
     let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
     hash_file_range(path, 0, meta.len())
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env::temp_dir;
+    use std::fs::{File, remove_file};
+    use std::io::Write;
+
+    fn create_temp_file(name: &str, content: &[u8]) -> std::path::PathBuf {
+        let mut path = temp_dir();
+        path.push(name);
+        let mut file = File::create(&path).unwrap();
+        file.write_all(content).unwrap();
+        path
+    }
+
+    #[test]
+    fn test_inspect_wav_valid() {
+        let mut data = b"RIFF____WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x44\xAC\x00\x00\x88\x58\x01\x00\x02\x00\x10\x00data____".to_vec();
+        let data_size = 4096u32;
+        let riff_size = 36 + data_size;
+        data[4..8].copy_from_slice(&riff_size.to_le_bytes());
+        data[40..44].copy_from_slice(&data_size.to_le_bytes());
+        data.extend(vec![0u8; data_size as usize]);
+
+        let path = create_temp_file("inspect_valid.wav", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, false);
+        assert_eq!(res.format, "wav");
+        assert_eq!(res.is_lossless, true);
+        assert!(res.audio_payload_sha256.is_some());
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_inspect_wav_truncated() {
+        let data = b"RIFF\x10\x00\x00\x00WAVE".to_vec();
+        let path = create_temp_file("inspect_truncated.wav", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.format, "wav");
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_inspect_empty() {
+        let path = create_temp_file("inspect_empty.wav", &[]);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.corruption_reasons, "empty_file");
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_inspect_random_bytes() {
+        let path = create_temp_file("inspect_random.bin", b"xyz123random");
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, false); // treated as unknown
+        assert_eq!(res.format, "bin");
+        assert!(res.error_message.unwrap().contains("unknown_format"));
+
+        remove_file(path).unwrap();
+    }
+}

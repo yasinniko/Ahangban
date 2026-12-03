@@ -159,3 +159,60 @@ fn chroma_fingerprint_from_pcm(samples: &[i16], sample_rate: usize) -> String {
 pub fn init_app() {
     flutter_rust_bridge::setup_default_user_utils();
 }
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::env::temp_dir;
+    use std::fs::{File, remove_file};
+    use std::io::Write;
+
+    fn create_temp_wav(name: &str, content: &[u8]) -> std::path::PathBuf {
+        let mut path = temp_dir();
+        path.push(name);
+        let mut file = File::create(&path).unwrap();
+        file.write_all(content).unwrap();
+        path
+    }
+
+    #[test]
+    fn test_fingerprint_wav_valid() {
+        let mut data = b"RIFF____WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00\x44\xAC\x00\x00\x88\x58\x01\x00\x02\x00\x10\x00data____".to_vec();
+        let data_size = 4096u32;
+        let riff_size = 36 + data_size;
+        data[4..8].copy_from_slice(&riff_size.to_le_bytes());
+        data[40..44].copy_from_slice(&data_size.to_le_bytes());
+        data.extend(vec![0u8; data_size as usize]);
+
+        let path = create_temp_wav("test_valid.wav", &data);
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        assert_eq!(res.algorithm, "chromaprint_lite");
+        assert_eq!(res.fingerprint, "0");
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_fingerprint_wav_truncated() {
+        let data = b"RIFF\x10\x00\x00\x00WAV".to_vec();
+        let path = create_temp_wav("test_truncated.wav", &data);
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        assert_eq!(res.algorithm, "fingerprint_unavailable");
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_fingerprint_empty() {
+        let path = create_temp_wav("test_empty.wav", &[]);
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        assert_eq!(res.algorithm, "fingerprint_unavailable");
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_fingerprint_non_wav() {
+        let path = create_temp_wav("test_mp3.mp3", b"ID3.....some mp3 data");
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        assert_eq!(res.algorithm, "fingerprint_unavailable");
+        remove_file(path).unwrap();
+    }
+}
