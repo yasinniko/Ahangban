@@ -45,6 +45,10 @@ jobs:
         working-directory: ./app
         run: flutter pub get
 
+      - name: Build Rust (debug)
+        working-directory: ./app/rust
+        run: cargo build
+
       - name: Run Flutter Analyze
         working-directory: ./app
         run: flutter analyze
