@@ -1,7 +1,7 @@
 #!/usr/bin/env pwsh
 <#
 .SYNOPSIS
-  MuseSync Windows release build (Rust + Flutter, obfuscated).
+  Ahangban Windows release build (Rust + Flutter, obfuscated).
 
 .DESCRIPTION
   1. Compiles the flutter_rust_bridge crate in release mode (LTO / stripped).
@@ -34,7 +34,7 @@ function Assert-Command([string]$Name) {
   }
 }
 
-Write-Host '==> MuseSync Windows release build' -ForegroundColor Cyan
+Write-Host '==> Ahangban Windows release build' -ForegroundColor Cyan
 Assert-Command flutter
 Assert-Command cargo
 Assert-Command rustc
@@ -81,14 +81,14 @@ try {
   $bundle = Join-Path $AppDir 'build\windows\x64\runner\Release'
   if (-not (Test-Path $bundle)) {
     # Fallback for alternate Flutter layout.
-    $bundle = Get-ChildItem -Path (Join-Path $AppDir 'build\windows') -Recurse -Filter 'musesync.exe' |
+    $bundle = Get-ChildItem -Path (Join-Path $AppDir 'build\windows') -Recurse -Filter 'ahangban.exe' |
       Select-Object -First 1 -ExpandProperty DirectoryName
   }
   if (-not $bundle -or -not (Test-Path $bundle)) {
-    throw 'Could not locate Windows Release bundle (musesync.exe).'
+    throw 'Could not locate Windows Release bundle (ahangban.exe).'
   }
 
-  $stage = Join-Path $DistDir 'MuseSync'
+  $stage = Join-Path $DistDir 'Ahangban'
   if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
   Copy-Item -Recurse $bundle $stage
 
@@ -96,7 +96,7 @@ try {
   Write-Host 'Release ready:' -ForegroundColor Green
   Write-Host "  Bundle : $stage"
   Write-Host "  Symbols: $SymbolsDir"
-  Write-Host "  Run    : $(Join-Path $stage 'musesync.exe')"
+  Write-Host "  Run    : $(Join-Path $stage 'ahangban.exe')"
 } finally {
   Pop-Location
 }

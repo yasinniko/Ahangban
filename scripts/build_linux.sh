@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# MuseSync Linux release build + Debian (.deb) package.
+# Ahangban Linux release build + Debian (.deb) package.
 #
 # 1. Compiles flutter_rust_bridge Rust crate in release (LTO / stripped).
 # 2. Builds obfuscated Flutter Linux release with split debug info.
@@ -18,7 +18,7 @@ RUST_DIR="${APP_DIR}/rust"
 DIST_DIR="${REPO_ROOT}/dist/linux"
 SYMBOLS_DIR="${DIST_DIR}/symbols"
 DEB_ROOT="${DIST_DIR}/deb"
-PKG_NAME="musesync"
+PKG_NAME="ahangban"
 PKG_VERSION="${BUILD_NAME:-1.0.0}"
 PKG_RELEASE="${BUILD_NUMBER:-1}"
 ARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
@@ -34,7 +34,7 @@ need() {
   }
 }
 
-echo "==> MuseSync Linux release build"
+echo "==> Ahangban Linux release build"
 need flutter
 need cargo
 need rustc
@@ -82,7 +82,7 @@ if [[ -z "${BUNDLE_DIR}" || ! -d "${BUNDLE_DIR}" ]]; then
   exit 1
 fi
 
-STAGE="${DIST_DIR}/MuseSync"
+STAGE="${DIST_DIR}/Ahangban"
 rm -rf "${STAGE}"
 cp -a "${BUNDLE_DIR}" "${STAGE}"
 
@@ -116,10 +116,10 @@ cat > "${DEB_ROOT}/usr/share/applications/${PKG_NAME}.desktop" <<EOF
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=MuseSync
+Name=Ahangban
 GenericName=Music Library Manager
 Comment=Offline-first music library manager and metadata repair tool
-Exec=/opt/${PKG_NAME}/musesync
+Exec=/opt/${PKG_NAME}/ahangban
 Icon=${PKG_NAME}
 Terminal=false
 Categories=AudioVideo;Audio;Music;
@@ -130,10 +130,10 @@ EOF
 
 cat > "${DEB_ROOT}/usr/bin/${PKG_NAME}" <<EOF
 #!/bin/sh
-exec /opt/${PKG_NAME}/musesync "\$@"
+exec /opt/${PKG_NAME}/ahangban "\$@"
 EOF
 chmod 755 "${DEB_ROOT}/usr/bin/${PKG_NAME}"
-chmod 755 "${INSTALL_ROOT}/musesync"
+chmod 755 "${INSTALL_ROOT}/ahangban"
 
 # Estimate installed size in KiB for Debian control.
 INSTALLED_SIZE="$(du -sk "${DEB_ROOT}" | awk '{print $1}')"
@@ -146,10 +146,10 @@ Priority: optional
 Architecture: ${ARCH}
 Installed-Size: ${INSTALLED_SIZE}
 Depends: libgtk-3-0, libglib2.0-0, libstdc++6, libc6
-Maintainer: MuseSync <dev@musesync.local>
-Homepage: https://github.com/musesync/musesync
-Description: MuseSync offline music library manager
- MuseSync is an offline-first music library manager with metadata repair,
+Maintainer: Ahangban <contact@ahangban.app>
+Homepage: https://github.com/yasinniko/Ahangban
+Description: Ahangban offline music library manager
+ Ahangban is an offline-first music library manager with metadata repair,
  duplicate detection, and integrity tools. The Linux package uses classic
  GTK window decorations on XFCE and other lightweight desktop environments.
 EOF
