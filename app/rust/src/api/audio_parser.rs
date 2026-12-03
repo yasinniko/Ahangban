@@ -43,23 +43,13 @@ fn fingerprint_file(path: &str) -> Result<AcousticFingerprintResult, String> {
         return fingerprint_wav(&bytes);
     }
 
-    // Non-WAV: still produce a local fingerprint from sampled bytes so the
-    // bridge is usable offline without shipping full audio to the network.
-    // Real Chromaprint decoding for mp3/flac lands with a decoder crate later.
+    // Non-WAV (MP3, FLAC, M4A): return algorithm "fingerprint_unavailable" so callers
+    // never send synthetic raw-byte fingerprints to AcoustID.
     let duration_secs = (bytes.len() as f64 / 32000.0).max(1.0);
-    let fingerprint = chroma_fingerprint_from_pcm(
-        &bytes
-            .iter()
-            .step_by(2)
-            .take(bytes.len() / 2)
-            .map(|&b| ((b as i16) - 128) * 256)
-            .collect::<Vec<i16>>(),
-        16000,
-    );
     Ok(AcousticFingerprintResult {
-        fingerprint,
+        fingerprint: String::new(),
         duration_secs,
-        algorithm: "chromaprint_lite".to_string(),
+        algorithm: "fingerprint_unavailable".to_string(),
     })
 }
 
