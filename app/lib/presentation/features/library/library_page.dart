@@ -63,7 +63,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       child: TextField(
                         key: const Key('scanPathTextField'),
                         controller: _pathController,
-                        enabled: !scanState.isScanning,
+                        enabled:
+                            !scanState.isScanning && !scanState.isCancelling,
                         decoration: const InputDecoration(
                           labelText: 'Music Directory Path',
                           hintText: 'Enter folder path to scan...',
@@ -75,7 +76,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     const SizedBox(width: 8),
                     ElevatedButton.icon(
                       key: const Key('startScanButton'),
-                      onPressed: scanState.isScanning
+                      onPressed: scanState.isScanning || scanState.isCancelling
                           ? null
                           : () {
                               ref
@@ -89,11 +90,17 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       const SizedBox(width: 8),
                       OutlinedButton.icon(
                         key: const Key('stopScanButton'),
-                        onPressed: () {
-                          ref.read(scanNotifierProvider.notifier).cancelScan();
-                        },
+                        onPressed: scanState.isCancelling
+                            ? null
+                            : () {
+                                ref
+                                    .read(scanNotifierProvider.notifier)
+                                    .cancelScan();
+                              },
                         icon: const Icon(Icons.stop),
-                        label: const Text('Stop'),
+                        label: Text(
+                          scanState.isCancelling ? 'Stopping…' : 'Stop',
+                        ),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: Theme.of(context).colorScheme.error,
                         ),

@@ -249,6 +249,8 @@ final scanAndEnqueueUseCaseProvider = Provider<ScanAndEnqueueUseCase>(
 class ScanState {
   const ScanState({
     this.isScanning = false,
+    this.isCancelling = false,
+    this.scanSessionId = 0,
     this.enqueuedCount = 0,
     this.pendingJobs = 0,
     this.runningJobs = 0,
@@ -258,6 +260,8 @@ class ScanState {
   });
 
   final bool isScanning;
+  final bool isCancelling;
+  final int scanSessionId;
   final int enqueuedCount;
   final int pendingJobs;
   final int runningJobs;
@@ -267,6 +271,8 @@ class ScanState {
 
   ScanState copyWith({
     bool? isScanning,
+    bool? isCancelling,
+    int? scanSessionId,
     int? enqueuedCount,
     int? pendingJobs,
     int? runningJobs,
@@ -277,6 +283,8 @@ class ScanState {
   }) {
     return ScanState(
       isScanning: isScanning ?? this.isScanning,
+      isCancelling: isCancelling ?? this.isCancelling,
+      scanSessionId: scanSessionId ?? this.scanSessionId,
       enqueuedCount: enqueuedCount ?? this.enqueuedCount,
       pendingJobs: pendingJobs ?? this.pendingJobs,
       runningJobs: runningJobs ?? this.runningJobs,
@@ -292,18 +300,21 @@ final scanNotifierProvider = NotifierProvider<ScanController, ScanState>(
 );
 
 class ScanController extends Notifier<ScanState> {
-  bool _isCancelled = false;
+  int _currentSessionId = 0;
+  bool _isMounted = true;
 
   @override
   ScanState build() {
+    _isMounted = true;
     ref.onDispose(() {
-      _isCancelled = true;
+      _isMounted = false;
+      _currentSessionId++;
     });
     return const ScanState();
   }
 
   Future<void> startScan(String rootPath) async {
-    if (state.isScanning) {
+    if (state.isScanning || state.isCancelling) {
       return;
     }
 
@@ -323,41 +334,81 @@ class ScanController extends Notifier<ScanState> {
       return;
     }
 
-    _isCancelled = false;
-    state = const ScanState(isScanning: true);
+    final sessionId = ++_currentSessionId;
+    state = ScanState(isScanning: true, scanSessionId: sessionId);
 
+    // 1. Capture existing job IDs prior to scan
+    final repo = ref.read(jobQueueRepositoryProvider);
+    final initialJobsResult = await repo.listJobs().run();
+    if (!_isMounted || _currentSessionId != sessionId) {
+      return;
+    }
+
+    final existingJobIds = initialJobsResult
+        .getOrElse((_) => [])
+        .map((j) => j.id)
+        .toSet();
+
+    // 2. Run ScanAndEnqueueUseCase
     final useCase = ref.read(scanAndEnqueueUseCaseProvider);
     final scanResult = await useCase(trimmed).run();
+    if (!_isMounted || _currentSessionId != sessionId) {
+      return;
+    }
 
     await scanResult.match(
       (failure) async {
         final msg = FailureMapper.toUserMessage(failure);
-        state = state.copyWith(isScanning: false, errorMessage: msg);
-        ref.read(uiMessageProvider.notifier).show(msg, isError: true);
+        if (_isMounted && _currentSessionId == sessionId) {
+          state = state.copyWith(
+            isScanning: false,
+            isCancelling: false,
+            errorMessage: msg,
+          );
+          ref.read(uiMessageProvider.notifier).show(msg, isError: true);
+        }
       },
       (count) async {
+        if (!_isMounted || _currentSessionId != sessionId) {
+          return;
+        }
+
         state = state.copyWith(enqueuedCount: count);
         ref
             .read(uiMessageProvider.notifier)
             .show('Enqueued $count audio parse job(s).');
 
         final executor = ref.read(jobExecutorProvider);
-        final repo = ref.read(jobQueueRepositoryProvider);
 
-        while (!_isCancelled) {
+        int consecutiveNoProgressIterations = 0;
+        int lastProcessedTotal = -1;
+
+        while (_isMounted &&
+            _currentSessionId == sessionId &&
+            !state.isCancelling) {
           final jobsResult = await repo.listJobs().run();
-          final jobs = jobsResult.getOrElse((_) => []);
+          if (!_isMounted || _currentSessionId != sessionId) {
+            return;
+          }
 
-          final pending = jobs
+          final allJobs = jobsResult.getOrElse((_) => []);
+          // Filter ONLY jobs created in this scan session
+          final sessionJobs = allJobs
+              .where((j) => !existingJobIds.contains(j.id))
+              .toList();
+
+          final pending = sessionJobs
               .where((j) => j.status == JobStatus.pending)
               .length;
-          final running = jobs
+          final running = sessionJobs
               .where((j) => j.status == JobStatus.running)
               .length;
-          final completed = jobs
+          final completed = sessionJobs
               .where((j) => j.status == JobStatus.completed)
               .length;
-          final failed = jobs.where((j) => j.status == JobStatus.failed).length;
+          final failed = sessionJobs
+              .where((j) => j.status == JobStatus.failed)
+              .length;
 
           state = state.copyWith(
             pendingJobs: pending,
@@ -366,29 +417,54 @@ class ScanController extends Notifier<ScanState> {
             failedJobs: failed,
           );
 
+          // Termination condition: no session jobs pending or running
           if (pending == 0 && running == 0) {
             break;
           }
 
-          final processed = await executor.processPending(limit: 32).run();
-          final batchCount = processed.getOrElse((_) => 0);
+          // Safety guard: check progress
+          final currentTotal = completed + failed;
+          if (currentTotal == lastProcessedTotal) {
+            consecutiveNoProgressIterations++;
+          } else {
+            consecutiveNoProgressIterations = 0;
+            lastProcessedTotal = currentTotal;
+          }
 
+          if (consecutiveNoProgressIterations >= 200) {
+            const msg =
+                'Scan safety timeout: No progress made after 200 attempts.';
+            state = state.copyWith(errorMessage: msg);
+            ref.read(uiMessageProvider.notifier).show(msg, isError: true);
+            break;
+          }
+
+          final processed = await executor.processPending(limit: 32).run();
+          if (!_isMounted || _currentSessionId != sessionId) {
+            return;
+          }
+
+          final batchCount = processed.getOrElse((_) => 0);
           if (batchCount == 0) {
             await Future.delayed(const Duration(milliseconds: 50));
           }
         }
 
-        if (_isCancelled) {
+        if (!_isMounted || _currentSessionId != sessionId) {
+          return;
+        }
+
+        if (state.isCancelling) {
           ref
               .read(uiMessageProvider.notifier)
               .show('Scan processing stopped by user.');
-        } else {
+        } else if (state.errorMessage == null) {
           ref
               .read(uiMessageProvider.notifier)
               .show('Scan and processing completed.');
         }
 
-        state = state.copyWith(isScanning: false);
+        state = state.copyWith(isScanning: false, isCancelling: false);
         ref.invalidate(libraryPagingProvider);
         ref.invalidate(songsStreamProvider);
       },
@@ -396,7 +472,8 @@ class ScanController extends Notifier<ScanState> {
   }
 
   void cancelScan() {
-    _isCancelled = true;
-    state = state.copyWith(isScanning: false);
+    if (state.isScanning && !state.isCancelling) {
+      state = state.copyWith(isCancelling: true);
+    }
   }
 }

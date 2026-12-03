@@ -7,6 +7,7 @@ import 'package:app/data/job_queue/job_executor.dart';
 import 'package:app/data/library/drift_music_library_repository.dart';
 import 'package:app/data/scanner/local_directory_scanner.dart';
 import 'package:app/db/app_database.dart';
+import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/presentation/features/library/library_page.dart';
 import 'package:app/presentation/providers/app_providers.dart';
@@ -141,6 +142,64 @@ void main() {
       final state = container.read(scanNotifierProvider);
 
       expect(state.isScanning, false);
+    });
+
+    test(
+      'Old running job already in queue: scan stats reflect only new session jobs',
+      () async {
+        final oldJob = Job(
+          id: 'old_job_1',
+          type: JobType.audioParse,
+          status: JobStatus.running,
+          createdAt: DateTime.now(),
+        );
+        await jobQueueRepo.enqueue(oldJob).run();
+
+        File(p.join(tempDir.path, 'new_song.wav')).writeAsStringSync('WAV');
+
+        final container = createContainer();
+        final notifier = container.read(scanNotifierProvider.notifier);
+
+        await notifier.startScan(tempDir.path);
+        final state = container.read(scanNotifierProvider);
+
+        expect(state.enqueuedCount, 1);
+        expect(state.completedJobs, 1);
+        expect(state.isScanning, false);
+      },
+    );
+
+    test(
+      'Cancel and immediate restart: only new session loop remains active',
+      () async {
+        File(p.join(tempDir.path, 's1.wav')).writeAsStringSync('WAV');
+
+        final container = createContainer();
+        final notifier = container.read(scanNotifierProvider.notifier);
+
+        final future1 = notifier.startScan(tempDir.path);
+        notifier.cancelScan();
+
+        final future2 = notifier.startScan(tempDir.path);
+
+        await Future.wait([future1, future2]);
+
+        final state = container.read(scanNotifierProvider);
+        expect(state.isScanning, false);
+        expect(state.isCancelling, false);
+      },
+    );
+
+    test('Dispose during scan throws no exceptions', () async {
+      File(p.join(tempDir.path, 's1.wav')).writeAsStringSync('WAV');
+
+      final container = createContainer();
+      final notifier = container.read(scanNotifierProvider.notifier);
+
+      final future = notifier.startScan(tempDir.path);
+      container.dispose();
+
+      await future;
     });
 
     testWidgets(
