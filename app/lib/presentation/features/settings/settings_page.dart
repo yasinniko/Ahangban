@@ -108,6 +108,16 @@ class _SettingsForm extends ConsumerWidget {
             ),
           ),
         ),
+        const SizedBox(height: 12),
+        TextFormField(
+          initialValue: settings.acoustIdApiKey,
+          obscureText: true,
+          decoration: const InputDecoration(
+            labelText: 'AcoustID API Key (Kept local & secure)',
+            border: OutlineInputBorder(),
+          ),
+          onFieldSubmitted: notifier.setAcoustIdApiKey,
+        ),
         const SizedBox(height: 16),
         Text('Default tag templates', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),

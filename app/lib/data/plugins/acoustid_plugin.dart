@@ -49,11 +49,12 @@ class AcoustIdPlugin extends ToggleableMetadataPlugin
       final duration = query.durationSecs;
       if (fingerprint == null ||
           fingerprint.isEmpty ||
+          fingerprint == 'fingerprint_unavailable' ||
           duration == null ||
           duration <= 0) {
         return const Left(
           ValidationFailure(
-            'AcoustID requires fingerprint + durationSecs (never upload audio)',
+            'AcoustID requires a valid decoded fingerprint (never upload synthetic raw bytes)',
           ),
         );
       }

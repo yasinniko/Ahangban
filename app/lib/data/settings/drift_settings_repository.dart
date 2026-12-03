@@ -15,6 +15,7 @@ abstract final class SettingsKeys {
   static const acoustIdInterval = 'settings.acoustIdMinIntervalMs';
   static const fileNameTemplate = 'settings.defaultFileNameTemplate';
   static const renameOnlyTemplate = 'settings.defaultRenameOnlyTemplate';
+  static const acoustIdApiKey = 'settings.acoustIdApiKey';
 
   static const all = <String>{
     themeMode,
@@ -23,6 +24,7 @@ abstract final class SettingsKeys {
     acoustIdInterval,
     fileNameTemplate,
     renameOnlyTemplate,
+    acoustIdApiKey,
   };
 }
 
@@ -69,6 +71,10 @@ class DriftSettingsRepository implements ISettingsRepository {
           SettingsKeys.renameOnlyTemplate,
           clamped.defaultRenameOnlyTemplate,
         );
+        await _upsert(
+          SettingsKeys.acoustIdApiKey,
+          clamped.acoustIdApiKey,
+        );
         _logger.debug(
           'Settings saved (workers=${clamped.parallelWorkerCount})',
         );
@@ -110,6 +116,8 @@ class DriftSettingsRepository implements ISettingsRepository {
           defaults.defaultFileNameTemplate,
       defaultRenameOnlyTemplate: map[SettingsKeys.renameOnlyTemplate] ??
           defaults.defaultRenameOnlyTemplate,
+      acoustIdApiKey: map[SettingsKeys.acoustIdApiKey] ??
+          defaults.acoustIdApiKey,
     );
   }
 

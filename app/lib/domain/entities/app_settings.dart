@@ -7,6 +7,7 @@ class AppSettings {
     this.acoustIdMinIntervalMs = 250,
     this.defaultFileNameTemplate = '%track% - %title%',
     this.defaultRenameOnlyTemplate = '%artist% - %title%',
+    this.acoustIdApiKey = '',
   });
 
   /// `system` | `light` | `dark`
@@ -27,6 +28,9 @@ class AppSettings {
   /// Default rename-only template.
   final String defaultRenameOnlyTemplate;
 
+  /// Local AcoustID client API key.
+  final String acoustIdApiKey;
+
   static const defaults = AppSettings();
 
   AppSettings copyWith({
@@ -36,6 +40,7 @@ class AppSettings {
     int? acoustIdMinIntervalMs,
     String? defaultFileNameTemplate,
     String? defaultRenameOnlyTemplate,
+    String? acoustIdApiKey,
   }) {
     return AppSettings(
       themeMode: themeMode ?? this.themeMode,
@@ -48,6 +53,7 @@ class AppSettings {
           defaultFileNameTemplate ?? this.defaultFileNameTemplate,
       defaultRenameOnlyTemplate:
           defaultRenameOnlyTemplate ?? this.defaultRenameOnlyTemplate,
+      acoustIdApiKey: acoustIdApiKey ?? this.acoustIdApiKey,
     );
   }
 

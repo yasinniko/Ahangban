@@ -121,6 +121,9 @@ class SettingsNotifier extends Notifier<AsyncValue<AppSettings>> {
   Future<void> setDefaultRenameOnlyTemplate(String template) =>
       update((s) => s.copyWith(defaultRenameOnlyTemplate: template));
 
+  Future<void> setAcoustIdApiKey(String key) =>
+      update((s) => s.copyWith(acoustIdApiKey: key.trim()));
+
   void _applyRuntimeEffects(AppSettings settings) {
     ref
         .read(jobConcurrencyControllerProvider)
