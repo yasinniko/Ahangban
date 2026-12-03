@@ -63,6 +63,6 @@ class BackupDatabaseUseCase {
         .replaceAll(':', '-')
         .split('.')
         .first;
-    return p.join(directory, 'musesync-backup-$stamp.sqlite');
+    return p.join(directory, 'ahangban-backup-$stamp.sqlite');
   }
 }

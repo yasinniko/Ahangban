@@ -35,7 +35,7 @@ class ExportLogsUseCase {
         final archive = Archive()
           ..addFile(
             ArchiveFile(
-              'musesync-logs.txt',
+              'ahangban-logs.txt',
               lines.length,
               lines.codeUnits,
             ),
@@ -72,6 +72,6 @@ class ExportLogsUseCase {
         .replaceAll(':', '-')
         .split('.')
         .first;
-    return p.join(directory, 'musesync-logs-$stamp.zip');
+    return p.join(directory, 'ahangban-logs-$stamp.zip');
   }
 }
