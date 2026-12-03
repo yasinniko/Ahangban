@@ -32,7 +32,6 @@ pub struct AudioInspectionResult {
 /// Inspect [path] for corruption and compute an audio-payload SHA-256.
 ///
 /// Never panics. Broken headers / truncated streams set `is_corrupted = true`.
-#[flutter_rust_bridge::frb(sync)]
 pub fn inspect_audio_file(path: String) -> AudioInspectionResult {
     match inspect_inner(&path) {
         Ok(result) => result,
@@ -55,7 +54,6 @@ pub fn inspect_audio_file(path: String) -> AudioInspectionResult {
 }
 
 /// Convenience: SHA-256 of the audio payload only (empty string on failure).
-#[flutter_rust_bridge::frb(sync)]
 pub fn hash_audio_payload(path: String) -> String {
     let result = inspect_audio_file(path);
     result.audio_payload_sha256.unwrap_or_default()

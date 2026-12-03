@@ -12,11 +12,11 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// Inspect [path] for corruption and compute an audio-payload SHA-256.
 ///
 /// Never panics. Broken headers / truncated streams set `is_corrupted = true`.
-AudioInspectionResult inspectAudioFile({required String path}) =>
+Future<AudioInspectionResult> inspectAudioFile({required String path}) =>
     RustLib.instance.api.crateApiAudioInspectorInspectAudioFile(path: path);
 
 /// Convenience: SHA-256 of the audio payload only (empty string on failure).
-String hashAudioPayload({required String path}) =>
+Future<String> hashAudioPayload({required String path}) =>
     RustLib.instance.api.crateApiAudioInspectorHashAudioPayload(path: path);
 
 /// Structured inspection result (safe across the FRB boundary).

@@ -12,21 +12,18 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:uuid/uuid.dart';
 
-typedef InspectAudioFn = AudioInspectionResult Function({required String path});
-typedef FingerprintFn = AcousticFingerprintResult Function({
-  required String path,
-});
+typedef InspectAudioFn =
+    Future<AudioInspectionResult> Function({required String path});
+typedef FingerprintFn =
+    Future<AcousticFingerprintResult> Function({required String path});
 
 /// Runs deep Rust inspection on a song file and persists analysis / corruption.
 @injectable
 class AnalyzeAudioIntegrityUseCase {
-  AnalyzeAudioIntegrityUseCase(
-    this._library,
-    this._integrity,
-    this._logger,
-  )   : _inspect = inspectAudioFile,
-        _fingerprint = generateAcousticFingerprint,
-        _uuid = const Uuid();
+  AnalyzeAudioIntegrityUseCase(this._library, this._integrity, this._logger)
+    : _inspect = inspectAudioFile,
+      _fingerprint = generateAcousticFingerprint,
+      _uuid = const Uuid();
 
   AnalyzeAudioIntegrityUseCase.forTesting(
     this._library,
@@ -52,7 +49,7 @@ class AnalyzeAudioIntegrityUseCase {
       final stopwatch = Stopwatch()..start();
       late final AudioInspectionResult inspection;
       try {
-        inspection = _inspect(path: filePath);
+        inspection = await _inspect(path: filePath);
       } catch (error) {
         return Left(
           CorruptionFailure(
@@ -77,7 +74,7 @@ class AnalyzeAudioIntegrityUseCase {
 
       String? fingerprint;
       try {
-        final fp = _fingerprint(path: filePath);
+        final fp = await _fingerprint(path: filePath);
         fingerprint = fp.fingerprint;
       } catch (_) {
         // Fingerprint is optional; integrity hash still proceeds.
@@ -114,16 +111,13 @@ class AnalyzeAudioIntegrityUseCase {
       // Refresh song duration when discovered.
       if (analysis.durationMs != null) {
         final existing = await _library.getSongById(songId).run();
-        await existing.match(
-          (_) async {},
-          (song) async {
-            if (song.durationMs == null) {
-              await _library
-                  .upsertSong(song.copyWith(durationMs: analysis.durationMs))
-                  .run();
-            }
-          },
-        );
+        await existing.match((_) async {}, (song) async {
+          if (song.durationMs == null) {
+            await _library
+                .upsertSong(song.copyWith(durationMs: analysis.durationMs))
+                .run();
+          }
+        });
       }
 
       stopwatch.stop();

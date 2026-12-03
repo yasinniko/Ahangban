@@ -1,5 +1,4 @@
 /// Day-1 audio parsing probe for Phase 1 foundation.
-#[flutter_rust_bridge::frb(sync)]
 pub fn parse_audio_probe(path: String) -> String {
     format!("parsed:{path}")
 }
@@ -21,7 +20,6 @@ pub struct AcousticFingerprintResult {
 ///
 /// Supported foundation formats: uncompressed WAV (PCM). Other containers
 /// return an error so callers can fall back to metadata-only matching.
-#[flutter_rust_bridge::frb(sync)]
 pub fn generate_acoustic_fingerprint(path: String) -> AcousticFingerprintResult {
     match fingerprint_file(&path) {
         Ok(result) => result,

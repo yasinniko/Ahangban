@@ -10,17 +10,18 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Day-1 audio parsing probe for Phase 1 foundation.
-String parseAudioProbe({required String path}) =>
+Future<String> parseAudioProbe({required String path}) =>
     RustLib.instance.api.crateApiAudioParserParseAudioProbe(path: path);
 
 /// Generate an acoustic fingerprint for [path] without uploading audio.
 ///
 /// Supported foundation formats: uncompressed WAV (PCM). Other containers
 /// return an error so callers can fall back to metadata-only matching.
-AcousticFingerprintResult generateAcousticFingerprint({required String path}) =>
-    RustLib.instance.api.crateApiAudioParserGenerateAcousticFingerprint(
-      path: path,
-    );
+Future<AcousticFingerprintResult> generateAcousticFingerprint({
+  required String path,
+}) => RustLib.instance.api.crateApiAudioParserGenerateAcousticFingerprint(
+  path: path,
+);
 
 /// Chromaprint-style acoustic fingerprint generated **locally**.
 ///

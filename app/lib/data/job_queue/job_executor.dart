@@ -17,7 +17,7 @@ import 'package:injectable/injectable.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-typedef AudioProbeFn = String Function({required String path});
+typedef AudioProbeFn = Future<String> Function({required String path});
 
 /// Executes pending jobs from the persistent queue.
 ///
@@ -289,7 +289,7 @@ class JobExecutor {
     }
 
     final stopwatch = Stopwatch()..start();
-    final probe = _audioProbe(path: filePath);
+    final probe = await _audioProbe(path: filePath);
     stopwatch.stop();
 
     _logger.performance(
