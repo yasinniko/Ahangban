@@ -924,6 +924,28 @@ class $SongRecordsTable extends SongRecords
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _artistNameMeta = const VerificationMeta(
+    'artistName',
+  );
+  @override
+  late final GeneratedColumn<String> artistName = GeneratedColumn<String>(
+    'artist_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _albumTitleMeta = const VerificationMeta(
+    'albumTitle',
+  );
+  @override
+  late final GeneratedColumn<String> albumTitle = GeneratedColumn<String>(
+    'album_title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   static const VerificationMeta _trackNumberMeta = const VerificationMeta(
     'trackNumber',
   );
@@ -1005,6 +1027,8 @@ class $SongRecordsTable extends SongRecords
     title,
     albumId,
     artistId,
+    artistName,
+    albumTitle,
     trackNumber,
     discNumber,
     durationMs,
@@ -1056,6 +1080,18 @@ class $SongRecordsTable extends SongRecords
       context.handle(
         _artistIdMeta,
         artistId.isAcceptableOrUnknown(data['artist_id']!, _artistIdMeta),
+      );
+    }
+    if (data.containsKey('artist_name')) {
+      context.handle(
+        _artistNameMeta,
+        artistName.isAcceptableOrUnknown(data['artist_name']!, _artistNameMeta),
+      );
+    }
+    if (data.containsKey('album_title')) {
+      context.handle(
+        _albumTitleMeta,
+        albumTitle.isAcceptableOrUnknown(data['album_title']!, _albumTitleMeta),
       );
     }
     if (data.containsKey('track_number')) {
@@ -1138,6 +1174,14 @@ class $SongRecordsTable extends SongRecords
         DriftSqlType.string,
         data['${effectivePrefix}artist_id'],
       ),
+      artistName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}artist_name'],
+      ),
+      albumTitle: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}album_title'],
+      ),
       trackNumber: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}track_number'],
@@ -1181,6 +1225,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
   final String title;
   final String? albumId;
   final String? artistId;
+  final String? artistName;
+  final String? albumTitle;
   final int? trackNumber;
   final int? discNumber;
   final int? durationMs;
@@ -1194,6 +1240,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
     required this.title,
     this.albumId,
     this.artistId,
+    this.artistName,
+    this.albumTitle,
     this.trackNumber,
     this.discNumber,
     this.durationMs,
@@ -1213,6 +1261,12 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
     }
     if (!nullToAbsent || artistId != null) {
       map['artist_id'] = Variable<String>(artistId);
+    }
+    if (!nullToAbsent || artistName != null) {
+      map['artist_name'] = Variable<String>(artistName);
+    }
+    if (!nullToAbsent || albumTitle != null) {
+      map['album_title'] = Variable<String>(albumTitle);
     }
     if (!nullToAbsent || trackNumber != null) {
       map['track_number'] = Variable<int>(trackNumber);
@@ -1249,6 +1303,12 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
       artistId: artistId == null && nullToAbsent
           ? const Value.absent()
           : Value(artistId),
+      artistName: artistName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(artistName),
+      albumTitle: albumTitle == null && nullToAbsent
+          ? const Value.absent()
+          : Value(albumTitle),
       trackNumber: trackNumber == null && nullToAbsent
           ? const Value.absent()
           : Value(trackNumber),
@@ -1282,6 +1342,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
       title: serializer.fromJson<String>(json['title']),
       albumId: serializer.fromJson<String?>(json['albumId']),
       artistId: serializer.fromJson<String?>(json['artistId']),
+      artistName: serializer.fromJson<String?>(json['artistName']),
+      albumTitle: serializer.fromJson<String?>(json['albumTitle']),
       trackNumber: serializer.fromJson<int?>(json['trackNumber']),
       discNumber: serializer.fromJson<int?>(json['discNumber']),
       durationMs: serializer.fromJson<int?>(json['durationMs']),
@@ -1302,6 +1364,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
       'title': serializer.toJson<String>(title),
       'albumId': serializer.toJson<String?>(albumId),
       'artistId': serializer.toJson<String?>(artistId),
+      'artistName': serializer.toJson<String?>(artistName),
+      'albumTitle': serializer.toJson<String?>(albumTitle),
       'trackNumber': serializer.toJson<int?>(trackNumber),
       'discNumber': serializer.toJson<int?>(discNumber),
       'durationMs': serializer.toJson<int?>(durationMs),
@@ -1320,6 +1384,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
     String? title,
     Value<String?> albumId = const Value.absent(),
     Value<String?> artistId = const Value.absent(),
+    Value<String?> artistName = const Value.absent(),
+    Value<String?> albumTitle = const Value.absent(),
     Value<int?> trackNumber = const Value.absent(),
     Value<int?> discNumber = const Value.absent(),
     Value<int?> durationMs = const Value.absent(),
@@ -1333,6 +1399,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
     title: title ?? this.title,
     albumId: albumId.present ? albumId.value : this.albumId,
     artistId: artistId.present ? artistId.value : this.artistId,
+    artistName: artistName.present ? artistName.value : this.artistName,
+    albumTitle: albumTitle.present ? albumTitle.value : this.albumTitle,
     trackNumber: trackNumber.present ? trackNumber.value : this.trackNumber,
     discNumber: discNumber.present ? discNumber.value : this.discNumber,
     durationMs: durationMs.present ? durationMs.value : this.durationMs,
@@ -1352,6 +1420,12 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
       title: data.title.present ? data.title.value : this.title,
       albumId: data.albumId.present ? data.albumId.value : this.albumId,
       artistId: data.artistId.present ? data.artistId.value : this.artistId,
+      artistName: data.artistName.present
+          ? data.artistName.value
+          : this.artistName,
+      albumTitle: data.albumTitle.present
+          ? data.albumTitle.value
+          : this.albumTitle,
       trackNumber: data.trackNumber.present
           ? data.trackNumber.value
           : this.trackNumber,
@@ -1380,6 +1454,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
           ..write('title: $title, ')
           ..write('albumId: $albumId, ')
           ..write('artistId: $artistId, ')
+          ..write('artistName: $artistName, ')
+          ..write('albumTitle: $albumTitle, ')
           ..write('trackNumber: $trackNumber, ')
           ..write('discNumber: $discNumber, ')
           ..write('durationMs: $durationMs, ')
@@ -1398,6 +1474,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
     title,
     albumId,
     artistId,
+    artistName,
+    albumTitle,
     trackNumber,
     discNumber,
     durationMs,
@@ -1415,6 +1493,8 @@ class SongRecord extends DataClass implements Insertable<SongRecord> {
           other.title == this.title &&
           other.albumId == this.albumId &&
           other.artistId == this.artistId &&
+          other.artistName == this.artistName &&
+          other.albumTitle == this.albumTitle &&
           other.trackNumber == this.trackNumber &&
           other.discNumber == this.discNumber &&
           other.durationMs == this.durationMs &&
@@ -1430,6 +1510,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
   final Value<String> title;
   final Value<String?> albumId;
   final Value<String?> artistId;
+  final Value<String?> artistName;
+  final Value<String?> albumTitle;
   final Value<int?> trackNumber;
   final Value<int?> discNumber;
   final Value<int?> durationMs;
@@ -1444,6 +1526,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
     this.title = const Value.absent(),
     this.albumId = const Value.absent(),
     this.artistId = const Value.absent(),
+    this.artistName = const Value.absent(),
+    this.albumTitle = const Value.absent(),
     this.trackNumber = const Value.absent(),
     this.discNumber = const Value.absent(),
     this.durationMs = const Value.absent(),
@@ -1459,6 +1543,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
     required String title,
     this.albumId = const Value.absent(),
     this.artistId = const Value.absent(),
+    this.artistName = const Value.absent(),
+    this.albumTitle = const Value.absent(),
     this.trackNumber = const Value.absent(),
     this.discNumber = const Value.absent(),
     this.durationMs = const Value.absent(),
@@ -1476,6 +1562,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
     Expression<String>? title,
     Expression<String>? albumId,
     Expression<String>? artistId,
+    Expression<String>? artistName,
+    Expression<String>? albumTitle,
     Expression<int>? trackNumber,
     Expression<int>? discNumber,
     Expression<int>? durationMs,
@@ -1491,6 +1579,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
       if (title != null) 'title': title,
       if (albumId != null) 'album_id': albumId,
       if (artistId != null) 'artist_id': artistId,
+      if (artistName != null) 'artist_name': artistName,
+      if (albumTitle != null) 'album_title': albumTitle,
       if (trackNumber != null) 'track_number': trackNumber,
       if (discNumber != null) 'disc_number': discNumber,
       if (durationMs != null) 'duration_ms': durationMs,
@@ -1509,6 +1599,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
     Value<String>? title,
     Value<String?>? albumId,
     Value<String?>? artistId,
+    Value<String?>? artistName,
+    Value<String?>? albumTitle,
     Value<int?>? trackNumber,
     Value<int?>? discNumber,
     Value<int?>? durationMs,
@@ -1524,6 +1616,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
       title: title ?? this.title,
       albumId: albumId ?? this.albumId,
       artistId: artistId ?? this.artistId,
+      artistName: artistName ?? this.artistName,
+      albumTitle: albumTitle ?? this.albumTitle,
       trackNumber: trackNumber ?? this.trackNumber,
       discNumber: discNumber ?? this.discNumber,
       durationMs: durationMs ?? this.durationMs,
@@ -1553,6 +1647,12 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
     }
     if (artistId.present) {
       map['artist_id'] = Variable<String>(artistId.value);
+    }
+    if (artistName.present) {
+      map['artist_name'] = Variable<String>(artistName.value);
+    }
+    if (albumTitle.present) {
+      map['album_title'] = Variable<String>(albumTitle.value);
     }
     if (trackNumber.present) {
       map['track_number'] = Variable<int>(trackNumber.value);
@@ -1591,6 +1691,8 @@ class SongRecordsCompanion extends UpdateCompanion<SongRecord> {
           ..write('title: $title, ')
           ..write('albumId: $albumId, ')
           ..write('artistId: $artistId, ')
+          ..write('artistName: $artistName, ')
+          ..write('albumTitle: $albumTitle, ')
           ..write('trackNumber: $trackNumber, ')
           ..write('discNumber: $discNumber, ')
           ..write('durationMs: $durationMs, ')
@@ -4429,6 +4531,8 @@ typedef $$SongRecordsTableCreateCompanionBuilder =
       required String title,
       Value<String?> albumId,
       Value<String?> artistId,
+      Value<String?> artistName,
+      Value<String?> albumTitle,
       Value<int?> trackNumber,
       Value<int?> discNumber,
       Value<int?> durationMs,
@@ -4445,6 +4549,8 @@ typedef $$SongRecordsTableUpdateCompanionBuilder =
       Value<String> title,
       Value<String?> albumId,
       Value<String?> artistId,
+      Value<String?> artistName,
+      Value<String?> albumTitle,
       Value<int?> trackNumber,
       Value<int?> discNumber,
       Value<int?> durationMs,
@@ -4486,6 +4592,16 @@ class $$SongRecordsTableFilterComposer
 
   ColumnFilters<String> get artistId => $composableBuilder(
     column: $table.artistId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get albumTitle => $composableBuilder(
+    column: $table.albumTitle,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4559,6 +4675,16 @@ class $$SongRecordsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get albumTitle => $composableBuilder(
+    column: $table.albumTitle,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   ColumnOrderings<int> get trackNumber => $composableBuilder(
     column: $table.trackNumber,
     builder: (column) => ColumnOrderings(column),
@@ -4618,6 +4744,16 @@ class $$SongRecordsTableAnnotationComposer
 
   GeneratedColumn<String> get artistId =>
       $composableBuilder(column: $table.artistId, builder: (column) => column);
+
+  GeneratedColumn<String> get artistName => $composableBuilder(
+    column: $table.artistName,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get albumTitle => $composableBuilder(
+    column: $table.albumTitle,
+    builder: (column) => column,
+  );
 
   GeneratedColumn<int> get trackNumber => $composableBuilder(
     column: $table.trackNumber,
@@ -4687,6 +4823,8 @@ class $$SongRecordsTableTableManager
                 Value<String> title = const Value.absent(),
                 Value<String?> albumId = const Value.absent(),
                 Value<String?> artistId = const Value.absent(),
+                Value<String?> artistName = const Value.absent(),
+                Value<String?> albumTitle = const Value.absent(),
                 Value<int?> trackNumber = const Value.absent(),
                 Value<int?> discNumber = const Value.absent(),
                 Value<int?> durationMs = const Value.absent(),
@@ -4701,6 +4839,8 @@ class $$SongRecordsTableTableManager
                 title: title,
                 albumId: albumId,
                 artistId: artistId,
+                artistName: artistName,
+                albumTitle: albumTitle,
                 trackNumber: trackNumber,
                 discNumber: discNumber,
                 durationMs: durationMs,
@@ -4717,6 +4857,8 @@ class $$SongRecordsTableTableManager
                 required String title,
                 Value<String?> albumId = const Value.absent(),
                 Value<String?> artistId = const Value.absent(),
+                Value<String?> artistName = const Value.absent(),
+                Value<String?> albumTitle = const Value.absent(),
                 Value<int?> trackNumber = const Value.absent(),
                 Value<int?> discNumber = const Value.absent(),
                 Value<int?> durationMs = const Value.absent(),
@@ -4731,6 +4873,8 @@ class $$SongRecordsTableTableManager
                 title: title,
                 albumId: albumId,
                 artistId: artistId,
+                artistName: artistName,
+                albumTitle: albumTitle,
                 trackNumber: trackNumber,
                 discNumber: discNumber,
                 durationMs: durationMs,

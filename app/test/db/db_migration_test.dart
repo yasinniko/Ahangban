@@ -1,4 +1,3 @@
-
 import 'dart:io';
 
 import 'package:app/db/app_database.dart';
@@ -12,7 +11,9 @@ void main() {
     late String destPath;
 
     setUp(() async {
-      tempDir = await Directory.systemTemp.createTemp('ahangban_migration_test_');
+      tempDir = await Directory.systemTemp.createTemp(
+        'ahangban_migration_test_',
+      );
       sourcePath = p.join(tempDir.path, 'source_db.sqlite');
       destPath = p.join(tempDir.path, 'dest_db.sqlite');
     });
@@ -26,30 +27,78 @@ void main() {
     test('(الف) مبدأ وجود دارد و مقصد نه', () {
       File(sourcePath).writeAsStringSync('dummy_db_content');
 
-      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(migrated, isTrue);
       expect(File(destPath).existsSync(), isTrue);
       expect(File(destPath).readAsStringSync(), 'dummy_db_content');
-      expect(File(sourcePath).existsSync(), isTrue); // Source should remain untouched
+      expect(
+        File(sourcePath).existsSync(),
+        isTrue,
+      ); // Source should remain untouched
     });
 
     test('(ب) مقصد از قبل وجود دارد', () {
       File(sourcePath).writeAsStringSync('dummy_source_content');
       File(destPath).writeAsStringSync('existing_dest_content');
 
-      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(migrated, isFalse);
       expect(File(destPath).readAsStringSync(), 'existing_dest_content');
     });
+
+    test(
+      'Schema v7 includes artistName and albumTitle nullable columns',
+      () async {
+        final db = AppDatabase.forTesting(NativeDatabase.memory());
+        expect(db.schemaVersion, 7);
+
+        final song = SongRecord(
+          id: 'song_v6',
+          filePath: '/music/v6_track.mp3',
+          title: 'Legacy Title',
+          albumId: null,
+          artistId: null,
+          artistName: null,
+          albumTitle: null,
+          trackNumber: 1,
+          discNumber: null,
+          durationMs: 180000,
+          year: 2022,
+          genre: 'Pop',
+          acousticFingerprintId: null,
+          lastScannedAt: DateTime.now(),
+        );
+
+        await db.into(db.songRecords).insert(song);
+
+        final row = await (db.select(
+          db.songRecords,
+        )..where((t) => t.id.equals('song_v6'))).getSingle();
+        expect(row.title, 'Legacy Title');
+        expect(row.artistName, isNull);
+        expect(row.albumTitle, isNull);
+
+        await db.close();
+      },
+    );
 
     test('(ج) مبدأ دارای wal و shm', () {
       File(sourcePath).writeAsStringSync('dummy_db');
       File('$sourcePath-wal').writeAsStringSync('dummy_wal');
       File('$sourcePath-shm').writeAsStringSync('dummy_shm');
 
-      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(migrated, isTrue);
       expect(File(destPath).readAsStringSync(), 'dummy_db');
@@ -65,17 +114,26 @@ void main() {
       // Create a directory at the destination WAL path to force copySync to fail
       Directory('$destPath-wal').createSync(recursive: true);
 
-      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(migrated, isFalse);
-      expect(File(destPath).existsSync(), isFalse); // Main file should be cleaned up
+      expect(
+        File(destPath).existsSync(),
+        isFalse,
+      ); // Main file should be cleaned up
     });
 
     test('(هـ) بعد از مهاجرت مبدأ دست‌نخورده است', () {
       File(sourcePath).writeAsStringSync('dummy_db');
       final originalModTime = File(sourcePath).lastModifiedSync();
 
-      AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(File(sourcePath).existsSync(), isTrue);
       expect(File(sourcePath).lastModifiedSync(), originalModTime);
@@ -89,7 +147,10 @@ void main() {
       // Create a directory at the destination SHM path to force copySync or renameSync to fail
       Directory('$destPath-shm').createSync(recursive: true);
 
-      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(migrated, isFalse);
       expect(File(destPath).existsSync(), isFalse);
@@ -101,8 +162,12 @@ void main() {
       File('$sourcePath-wal').writeAsStringSync('dummy_wal');
 
       // 1. Fail it
-      final walBlocker = Directory('$destPath-wal')..createSync(recursive: true);
-      var migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final walBlocker = Directory('$destPath-wal')
+        ..createSync(recursive: true);
+      var migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
       expect(migrated, isFalse);
       expect(File(destPath).existsSync(), isFalse);
 
@@ -110,7 +175,10 @@ void main() {
       walBlocker.deleteSync();
 
       // 3. Retry
-      migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
       expect(migrated, isTrue);
       expect(File(destPath).existsSync(), isTrue);
       expect(File('$destPath-wal').existsSync(), isTrue);
@@ -123,7 +191,10 @@ void main() {
       File('$sourcePath-wal').writeAsStringSync('dummy_wal');
       File('$sourcePath-shm').writeAsStringSync('dummy_shm');
 
-      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(migrated, isTrue);
       expect(File('$destPath.migrating').existsSync(), isFalse);
@@ -137,7 +208,10 @@ void main() {
       File('$destPath.migrating').writeAsStringSync('stale_data');
       File('$destPath-wal.migrating').writeAsStringSync('stale_wal');
 
-      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(destPath, candidateOldPaths: [sourcePath]);
+      final migrated = AppDatabase.migrateOldDatabaseIfNeeded(
+        destPath,
+        candidateOldPaths: [sourcePath],
+      );
 
       expect(migrated, isTrue);
       expect(File(destPath).readAsStringSync(), 'dummy_db');

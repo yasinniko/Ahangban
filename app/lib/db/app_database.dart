@@ -41,6 +41,8 @@ class SongRecords extends Table {
   TextColumn get title => text()();
   TextColumn get albumId => text().nullable()();
   TextColumn get artistId => text().nullable()();
+  TextColumn get artistName => text().nullable()();
+  TextColumn get albumTitle => text().nullable()();
   IntColumn get trackNumber => integer().nullable()();
   IntColumn get discNumber => integer().nullable()();
   IntColumn get durationMs => integer().nullable()();
@@ -238,7 +240,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -263,6 +265,10 @@ class AppDatabase extends _$AppDatabase {
           }
           if (from < 6) {
             await m.addColumn(corruptedFileRecords, corruptedFileRecords.ignored);
+          }
+          if (from < 7) {
+            await m.addColumn(songRecords, songRecords.artistName);
+            await m.addColumn(songRecords, songRecords.albumTitle);
           }
         },
       );
