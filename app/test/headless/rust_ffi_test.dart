@@ -25,7 +25,9 @@ void main() {
           : 'rust/target/debug/libmusesync_audio.so';
 
       if (!File(libPath).existsSync()) {
-        markTestSkipped('run cargo build in app/rust first ($libPath not found)');
+        markTestSkipped(
+          'run cargo build in app/rust first ($libPath not found)',
+        );
         return;
       }
 
@@ -49,8 +51,11 @@ void main() {
       ];
       validFile.writeAsBytesSync(validData);
 
-      final validRes = inspectAudioFile(path: validFile.path);
-      expect(validRes.isCorrupted, isTrue); // It's truncated actually because I wrote less data than size!
+      final validRes = await inspectAudioFile(path: validFile.path);
+      expect(
+        validRes.isCorrupted,
+        isTrue,
+      ); // It's truncated actually because I wrote less data than size!
       // To make it valid, I should write the exact data chunk size or change the size.
       // Let's just write truncated and expect true, or properly form it.
 
@@ -72,13 +77,13 @@ void main() {
       ];
       trueValidFile.writeAsBytesSync(trueValidData);
 
-      final trueRes = inspectAudioFile(path: trueValidFile.path);
+      final trueRes = await inspectAudioFile(path: trueValidFile.path);
       expect(trueRes.isCorrupted, isFalse);
       expect(trueRes.format, 'wav');
       expect(trueRes.isLossless, isTrue);
 
       // 2. Truncated WAV
-      final truncatedRes = inspectAudioFile(path: validFile.path);
+      final truncatedRes = await inspectAudioFile(path: validFile.path);
       expect(truncatedRes.isCorrupted, isTrue);
       expect(truncatedRes.corruptionReasons, contains('truncated'));
     });

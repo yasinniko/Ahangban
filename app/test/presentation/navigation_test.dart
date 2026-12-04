@@ -52,7 +52,7 @@ void main() {
       jobExecutor = JobExecutor.forTesting(
         jobQueueRepo,
         logger,
-        ({required path}) => 'ok',
+        ({required path}) async => 'ok',
         library: musicLibraryRepo,
       );
 

@@ -12,7 +12,6 @@ import 'package:app/data/settings/job_concurrency_controller.dart';
 import 'package:app/data/tags/rust_tag_editor_repository.dart';
 import 'package:app/db/app_database.dart';
 import 'package:app/domain/entities/job.dart';
-import 'package:app/domain/entities/song.dart';
 import 'package:app/src/rust/api/audio_parser.dart';
 import 'package:app/src/rust/frb_generated.dart';
 import 'package:drift/native.dart';

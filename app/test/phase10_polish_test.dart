@@ -139,7 +139,7 @@ void main() {
       final executor = JobExecutor.forTesting(
         queue,
         _SilentLogger(),
-        ({required String path}) => 'ok:$path',
+        ({required String path}) async => 'ok:$path',
         concurrency: gate,
       );
 

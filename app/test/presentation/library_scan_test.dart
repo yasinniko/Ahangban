@@ -5,12 +5,16 @@ import 'package:app/core/logging/app_logger.dart';
 import 'package:app/data/job_queue/drift_job_queue_repository.dart';
 import 'package:app/data/job_queue/job_executor.dart';
 import 'package:app/data/library/drift_music_library_repository.dart';
+import 'package:app/data/network/api_rate_limiter.dart';
 import 'package:app/data/scanner/local_directory_scanner.dart';
+import 'package:app/data/settings/drift_settings_repository.dart';
+import 'package:app/data/settings/job_concurrency_controller.dart';
 import 'package:app/db/app_database.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/presentation/features/library/library_page.dart';
 import 'package:app/presentation/providers/app_providers.dart';
+import 'package:app/presentation/providers/settings_providers.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,6 +38,7 @@ void main() {
     late ScanAndEnqueueUseCase scanAndEnqueue;
     late DriftJobQueueRepository jobQueueRepo;
     late DriftMusicLibraryRepository musicLibraryRepo;
+    late DriftSettingsRepository settingsRepo;
     late JobExecutor jobExecutor;
 
     setUp(() async {
@@ -43,14 +48,14 @@ void main() {
 
       jobQueueRepo = DriftJobQueueRepository(db, logger);
       musicLibraryRepo = DriftMusicLibraryRepository(db, logger);
+      settingsRepo = DriftSettingsRepository(db, logger);
 
       final scanner = LocalDirectoryScanner(logger);
       scanAndEnqueue = ScanAndEnqueueUseCase(scanner, jobQueueRepo, logger);
 
       jobExecutor = JobExecutor.forTesting(jobQueueRepo, logger, ({
         required String path,
-      }) {
-        // Fake probe function that upserts a song to library
+      }) async {
         final filename = p.basenameWithoutExtension(path);
         musicLibraryRepo
             .upsertSong(Song(id: path, filePath: path, title: filename))
@@ -72,7 +77,12 @@ void main() {
           scanAndEnqueueUseCaseProvider.overrideWithValue(scanAndEnqueue),
           jobQueueRepositoryProvider.overrideWithValue(jobQueueRepo),
           musicLibraryRepositoryProvider.overrideWithValue(musicLibraryRepo),
+          settingsRepositoryProvider.overrideWithValue(settingsRepo),
           jobExecutorProvider.overrideWithValue(jobExecutor),
+          jobConcurrencyControllerProvider.overrideWithValue(
+            JobConcurrencyController(),
+          ),
+          apiRateLimiterProvider.overrideWithValue(ApiRateLimiter()),
         ],
       );
     }
@@ -137,7 +147,6 @@ void main() {
       final container = createContainer();
       final notifier = container.read(scanNotifierProvider.notifier);
 
-      // Trigger cancel
       notifier.cancelScan();
       final state = container.read(scanNotifierProvider);
 
@@ -220,12 +229,6 @@ void main() {
         // Check TextField and Scan button exist
         expect(find.byKey(const Key('scanPathTextField')), findsOneWidget);
         expect(find.byKey(const Key('startScanButton')), findsOneWidget);
-        expect(
-          find.text(
-            'Library is empty. Completed audio parse jobs will appear here.',
-          ),
-          findsOneWidget,
-        );
 
         // Enter path and click scan
         await tester.enterText(

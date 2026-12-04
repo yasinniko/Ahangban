@@ -44,8 +44,7 @@ class _FakeJobQueue implements IJobQueueRepository {
     JobStatus? status,
     int limit = 100,
     int offset = 0,
-  }) =>
-      TaskEither.right(List.unmodifiable(enqueued));
+  }) => TaskEither.right(List.unmodifiable(enqueued));
 
   @override
   AppTask<Job> getById(String jobId) {
@@ -107,15 +106,9 @@ void main() {
     test('renders %artist% - %title% with extension', () {
       final result = engine.render(
         template: '%artist% - %title%',
-        context: SongNamingContext(
-          song: _song(),
-          extension: '.mp3',
-        ),
+        context: SongNamingContext(song: _song(), extension: '.mp3'),
       );
-      expect(
-        result.getOrElse((_) => ''),
-        equals('Artist A - Hello.mp3'),
-      );
+      expect(result.getOrElse((_) => ''), equals('Artist A - Hello.mp3'));
     });
 
     test('sanitizes reserved characters', () {
@@ -144,10 +137,7 @@ void main() {
       const engine = FolderOrganizationEngine();
       final result = engine.buildDestinationPath(
         libraryRoot: r'H:\Music',
-        context: SongNamingContext(
-          song: _song(),
-          extension: '.mp3',
-        ),
+        context: SongNamingContext(song: _song(), extension: '.mp3'),
       );
       expect(
         result.getOrElse((_) => ''),
@@ -172,9 +162,7 @@ void main() {
         },
       );
 
-      final preview = result.getOrElse(
-        (_) => const PreviewResult(changes: []),
-      );
+      final preview = result.getOrElse((_) => const PreviewResult(changes: []));
       expect(preview.isDryRun, isTrue);
       expect(preview.changes, hasLength(1));
       expect(preview.changes.first.willChange, isTrue);
@@ -195,9 +183,7 @@ void main() {
         libraryRoot: r'H:\Music',
         renameOnlyTemplate: '%artist% - %title%',
       );
-      final preview = result.getOrElse(
-        (_) => const PreviewResult(changes: []),
-      );
+      final preview = result.getOrElse((_) => const PreviewResult(changes: []));
       expect(
         preview.changes.first.proposedPath,
         equals(p.join(r'C:\lib\raw', 'Artist A - Hello.mp3')),
@@ -225,21 +211,22 @@ void main() {
       final calls = <String>[];
       final tagEditor = RustTagEditorRepository.forTesting(
         _SilentLogger(),
-        readTags: ({required String path}) {
+        readTags: ({required String path}) async {
           calls.add('read:$path');
           return const AudioTags(title: 'Hello', artist: 'Artist A');
         },
-        writeTags: ({required String path, required AudioTags tags}) {
+        writeTags: ({required String path, required AudioTags tags}) async {
           calls.add('write:$path:${tags.title}');
           return path;
         },
-        moveFile: ({
-          required String sourcePath,
-          required String destinationPath,
-        }) {
-          calls.add('move:$sourcePath->$destinationPath');
-          return destinationPath;
-        },
+        moveFile:
+            ({
+              required String sourcePath,
+              required String destinationPath,
+            }) async {
+              calls.add('move:$sourcePath->$destinationPath');
+              return destinationPath;
+            },
       );
       final queue = _FakeJobQueue();
       final apply = ApplyOrganizationUseCase.forTesting(tagEditor, queue);
@@ -249,7 +236,12 @@ void main() {
           FileChangePreview(
             songId: 's1',
             currentPath: r'C:\lib\raw\track.mp3',
-            proposedPath: p.join(r'H:\Music', 'Artist A', 'Album B', '03 - Hello.mp3'),
+            proposedPath: p.join(
+              r'H:\Music',
+              'Artist A',
+              'Album B',
+              '03 - Hello.mp3',
+            ),
             tagChanges: const TagWriteRequest(
               songId: 's1',
               filePath: r'C:\lib\raw\track.mp3',
@@ -285,23 +277,21 @@ void main() {
     test('maps file system style errors to InfrastructureFailure', () async {
       final repo = RustTagEditorRepository.forTesting(
         _SilentLogger(),
-        readTags: ({required String path}) {
+        readTags: ({required String path}) async {
           throw FileSystemException('Permission denied', path);
         },
-        writeTags: ({required String path, required AudioTags tags}) => path,
-        moveFile: ({
-          required String sourcePath,
-          required String destinationPath,
-        }) =>
-            destinationPath,
+        writeTags: ({required String path, required AudioTags tags}) async =>
+            path,
+        moveFile:
+            ({
+              required String sourcePath,
+              required String destinationPath,
+            }) async => destinationPath,
       );
 
       final result = await repo.readTags(r'C:\locked.mp3').run();
       expect(result.isLeft(), isTrue);
-      expect(
-        result.fold((f) => f, (_) => null),
-        isA<InfrastructureFailure>(),
-      );
+      expect(result.fold((f) => f, (_) => null), isA<InfrastructureFailure>());
     });
   });
 }

@@ -129,7 +129,7 @@ void main() {
       final executor = JobExecutor.forTesting(
         queue,
         _SilentLogger(),
-        ({required String path}) {
+        ({required String path}) async {
           probedPath = path;
           return 'parsed:$path';
         },
@@ -153,7 +153,7 @@ void main() {
       final executor = JobExecutor.forTesting(
         queue,
         _SilentLogger(),
-        ({required String path}) => 'parsed:$path',
+        ({required String path}) async => 'parsed:$path',
       );
 
       final result = await executor.execute(job).run();
