@@ -587,4 +587,107 @@ mod tests {
 
         remove_file(path).unwrap();
     }
+
+    #[test]
+    fn test_corrupted_truncated_mp3() {
+        let data = vec![0xFF, 0xFB, 0x90, 0x44, 0x00, 0x00, 0x00];
+        let path = create_temp_file("corrupted_trunc.mp3", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.format, "mp3");
+        assert!(res.corruption_reasons.contains("truncated"));
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_corrupted_huge_id3_size() {
+        let data = vec![0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x7F, 0x7F, 0x7F, 0x7F, 0xFF, 0xFB, 0x90, 0x44];
+        let path = create_temp_file("corrupted_huge_id3.mp3", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.format, "mp3");
+        assert!(res.corruption_reasons.contains("no_audio_payload_after_tags"));
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_corrupted_bad_id3_frame_len() {
+        let data = vec![0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x54, 0x49, 0x54, 0x32, 0xFF, 0xFF, 0xFF, 0xFF];
+        let path = create_temp_file("corrupted_bad_frame.mp3", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.format, "mp3");
+        assert!(res.corruption_reasons.contains("no_audio_payload_after_tags"));
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_corrupted_empty_file() {
+        let path = create_temp_file("corrupted_empty.mp3", &[]);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.corruption_reasons, "empty_file");
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_corrupted_all_ff() {
+        let data = vec![0xFF; 1024];
+        let path = create_temp_file("corrupted_all_ff.mp3", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.format, "mp3");
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_corrupted_truncated_flac() {
+        let data = vec![0x66, 0x4C, 0x61, 0x43, 0x00, 0x00, 0x00, 0x22];
+        let path = create_temp_file("corrupted_trunc.flac", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.format, "flac");
+        assert!(res.corruption_reasons.contains("truncated_flac_stream"));
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_corrupted_truncated_m4a() {
+        let data = vec![0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20];
+        let path = create_temp_file("corrupted_trunc.m4a", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.format, "m4a");
+
+        remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn test_corrupted_huge_wav_chunk() {
+        let data = vec![
+            0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
+            0x66, 0x6D, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
+            0x44, 0xAC, 0x00, 0x00, 0x88, 0x58, 0x01, 0x00, 0x02, 0x00, 0x10, 0x00,
+            0x64, 0x61, 0x74, 0x61, 0xFF, 0xFF, 0xFF, 0x7F, 0x00, 0x00
+        ];
+        let path = create_temp_file("corrupted_huge_chunk.wav", &data);
+        let res = inspect_audio_file(path.to_str().unwrap().to_string());
+
+        assert_eq!(res.is_corrupted, true);
+        assert_eq!(res.format, "wav");
+        assert!(res.corruption_reasons.contains("truncated_wav_audio"));
+
+        remove_file(path).unwrap();
+    }
 }
