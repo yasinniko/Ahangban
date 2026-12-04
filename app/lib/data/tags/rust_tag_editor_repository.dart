@@ -1,3 +1,4 @@
+// ignore_for_file: prefer_initializing_formals
 import 'dart:io';
 
 import 'package:app/core/errors/app_failure.dart';
@@ -11,29 +12,38 @@ import 'package:injectable/injectable.dart';
 import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
 
-typedef ReadTagsFn = AudioTags Function({required String path});
-typedef WriteTagsFn = String Function({
-  required String path,
-  required AudioTags tags,
-});
-typedef MoveFileFn = String Function({
-  required String sourcePath,
-  required String destinationPath,
-});
+typedef ReadTagsFn = Future<AudioTags> Function({required String path});
+typedef WriteTagsFn =
+    Future<String> Function({required String path, required AudioTags tags});
+typedef MoveFileFn =
+    Future<String> Function({
+      required String sourcePath,
+      required String destinationPath,
+    });
 
 @LazySingleton(as: ITagEditorRepository)
 class RustTagEditorRepository implements ITagEditorRepository {
   RustTagEditorRepository(this._logger)
-      : _readTags = readAudioTags,
-        _writeTags = writeAudioTagsAtomic,
-        _moveFile = moveFileAtomic;
+    : _readTags = (({required String path}) async => readAudioTags(path: path)),
+      _writeTags = (({required String path, required AudioTags tags}) async =>
+          writeAudioTagsAtomic(path: path, tags: tags)),
+      _moveFile =
+          (({
+            required String sourcePath,
+            required String destinationPath,
+          }) async => moveFileAtomic(
+            sourcePath: sourcePath,
+            destinationPath: destinationPath,
+          ));
 
   RustTagEditorRepository.forTesting(
     this._logger, {
-    required this._readTags,
-    required this._writeTags,
-    required this._moveFile,
-  });
+    required ReadTagsFn readTags,
+    required WriteTagsFn writeTags,
+    required MoveFileFn moveFile,
+  })  : _readTags = readTags,
+        _writeTags = writeTags,
+        _moveFile = moveFile;
 
   final AppLogger _logger;
   final ReadTagsFn _readTags;
@@ -43,45 +53,42 @@ class RustTagEditorRepository implements ITagEditorRepository {
 
   @override
   AppTask<Song> readTags(String filePath) {
-    return TaskEither.tryCatch(
-      () async {
-        final tags = _readTags(path: filePath);
-        return _toSong(filePath: filePath, tags: tags);
-      },
-      _mapIoError,
-    );
+    return TaskEither.tryCatch(() async {
+      final tags = await _readTags(path: filePath);
+      return _toSong(filePath: filePath, tags: tags);
+    }, _mapIoError);
   }
 
   @override
   AppTask<Song> writeTags(TagWriteRequest request) {
-    return TaskEither.tryCatch(
-      () async {
-        final existing = _readTags(path: request.filePath);
-        final merged = AudioTags(
-          title: request.title ?? existing.title,
-          artist: request.artistName ?? existing.artist,
-          album: request.albumTitle ?? existing.album,
-          year: request.year ?? existing.year,
-          track: request.trackNumber ?? existing.track,
-          genre: request.genre ?? existing.genre,
-        );
+    return TaskEither.tryCatch(() async {
+      final existing = await _readTags(path: request.filePath);
+      final merged = AudioTags(
+        title: request.title ?? existing.title,
+        artist: request.artistName ?? existing.artist,
+        album: request.albumTitle ?? existing.album,
+        year: request.year ?? existing.year,
+        track: request.trackNumber ?? existing.track,
+        genre: request.genre ?? existing.genre,
+      );
 
-        final stopwatch = Stopwatch()..start();
-        final writtenPath = _writeTags(path: request.filePath, tags: merged);
-        stopwatch.stop();
-        _logger.performance(
-          'Atomic tag write: $writtenPath',
-          duration: stopwatch.elapsed,
-        );
+      final stopwatch = Stopwatch()..start();
+      final writtenPath = await _writeTags(
+        path: request.filePath,
+        tags: merged,
+      );
+      stopwatch.stop();
+      _logger.performance(
+        'Atomic tag write: $writtenPath',
+        duration: stopwatch.elapsed,
+      );
 
-        return _toSong(
-          filePath: writtenPath,
-          tags: merged,
-          songId: request.songId,
-        );
-      },
-      _mapIoError,
-    );
+      return _toSong(
+        filePath: writtenPath,
+        tags: merged,
+        songId: request.songId,
+      );
+    }, _mapIoError);
   }
 
   @override
@@ -89,22 +96,19 @@ class RustTagEditorRepository implements ITagEditorRepository {
     required String sourcePath,
     required String destinationPath,
   }) {
-    return TaskEither.tryCatch(
-      () async {
-        final stopwatch = Stopwatch()..start();
-        final result = _moveFile(
-          sourcePath: sourcePath,
-          destinationPath: destinationPath,
-        );
-        stopwatch.stop();
-        _logger.performance(
-          'Atomic move: $sourcePath -> $result',
-          duration: stopwatch.elapsed,
-        );
-        return result;
-      },
-      _mapIoError,
-    );
+    return TaskEither.tryCatch(() async {
+      final stopwatch = Stopwatch()..start();
+      final result = await _moveFile(
+        sourcePath: sourcePath,
+        destinationPath: destinationPath,
+      );
+      stopwatch.stop();
+      _logger.performance(
+        'Atomic move: $sourcePath -> $result',
+        duration: stopwatch.elapsed,
+      );
+      return result;
+    }, _mapIoError);
   }
 
   Song _toSong({
@@ -145,9 +149,6 @@ class RustTagEditorRepository implements ITagEditorRepository {
         cause: error,
       );
     }
-    return InfrastructureFailure(
-      'Tag editor operation failed',
-      cause: error,
-    );
+    return InfrastructureFailure('Tag editor operation failed', cause: error);
   }
 }

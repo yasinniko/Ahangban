@@ -67,9 +67,6 @@ extension GetItInjectableX on _i174.GetIt {
     gh.factory<_i189.RouteUnknownSongsUseCase>(
       () => _i189.RouteUnknownSongsUseCase(),
     );
-    gh.lazySingleton<_i185.ProviderSecrets>(
-      () => const _i185.ProviderSecrets(),
-    );
     gh.lazySingleton<_i94.ApiRateLimiter>(() => _i94.ApiRateLimiter());
     gh.lazySingleton<_i89.JobConcurrencyController>(
       () => _i89.JobConcurrencyController(),
@@ -87,6 +84,9 @@ extension GetItInjectableX on _i174.GetIt {
     );
     gh.lazySingleton<_i732.ProviderResponseCacheStore>(
       () => _i732.ProviderResponseCacheStore(gh<_i951.AppDatabase>()),
+    );
+    gh.lazySingleton<_i185.ProviderSecrets>(
+      () => _i185.ProviderSecrets(gh<String>()),
     );
     gh.factory<_i280.ExecuteUndoUseCase>(
       () => _i280.ExecuteUndoUseCase(gh<_i842.ITagEditorRepository>()),
@@ -125,6 +125,13 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i834.DriftMusicLibraryRepository(
         gh<_i951.AppDatabase>(),
         gh<_i412.AppLogger>(),
+      ),
+    );
+    gh.lazySingleton<_i486.MetadataCleaningConfig>(
+      () => _i486.MetadataCleaningConfig(
+        adDomains: gh<List<String>>(),
+        adWords: gh<List<String>>(),
+        qualityTokens: gh<List<String>>(),
       ),
     );
     gh.lazySingleton<_i854.IJobQueueRepository>(

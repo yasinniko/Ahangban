@@ -325,12 +325,16 @@ class JobExecutor {
           ? queryInfo.cleanedTitle!
           : p.basenameWithoutExtension(filePath);
 
+      final finalArtist = queryInfo.isTagSuspicious
+          ? queryInfo.cleanedArtist
+          : (queryInfo.cleanedArtist ?? tagSong?.artistName);
+
       final song = Song(
         id: existingSong?.id ?? _uuid.v4(),
         filePath: filePath,
         title: finalTitle,
-        artistName: queryInfo.cleanedArtist ?? tagSong?.artistName,
-        albumTitle: tagSong?.albumTitle,
+        artistName: finalArtist,
+        albumTitle: queryInfo.isTagSuspicious ? null : tagSong?.albumTitle,
         trackNumber: tagSong?.trackNumber,
         year: tagSong?.year,
         genre: tagSong?.genre,

@@ -96,9 +96,8 @@ class ParsedSongInfo {
 /// - Ensures no titles end with dangling hyphens or open brackets.
 @lazySingleton
 class MetadataCleaningService {
-  MetadataCleaningService({
-    MetadataCleaningConfig? config,
-  }) : config = config ?? const MetadataCleaningConfig();
+  MetadataCleaningService({MetadataCleaningConfig? config})
+    : config = config ?? const MetadataCleaningConfig();
 
   final MetadataCleaningConfig config;
 
@@ -159,10 +158,7 @@ class MetadataCleaningService {
     }
 
     // Remove leading track numbers: "01. ", "01 - ", "01._", "03 ", "04_", "115 - "
-    result = result.replaceFirst(
-      RegExp(r'^\s*\d{1,4}\s*[\.\-_]\s*'),
-      '',
-    );
+    result = result.replaceFirst(RegExp(r'^\s*\d{1,4}\s*[\.\-_]\s*'), '');
     result = result.replaceFirst(RegExp(r'^\s*\d{1,3}\s+'), '');
 
     // Remove empty brackets
@@ -212,15 +208,18 @@ class MetadataCleaningService {
 
     // 1. Extract leading track number e.g. "01.", "02. ", "03 - ", "16 - "
     int? trackNumber;
-    final trackMatch =
-        RegExp(r'^\s*(\d{1,3})\s*[\.\-_]*\s*').firstMatch(basename);
+    final trackMatch = RegExp(
+      r'^\s*(\d{1,3})\s*[\.\-_]*\s*',
+    ).firstMatch(basename);
     if (trackMatch != null) {
       trackNumber = int.tryParse(trackMatch.group(1)!);
     }
 
     // Strip leading track number
-    var textNoTrack =
-        basename.replaceFirst(RegExp(r'^\s*\d{1,3}\s*[\.\-_]*\s*'), '');
+    var textNoTrack = basename.replaceFirst(
+      RegExp(r'^\s*\d{1,3}\s*[\.\-_]*\s*'),
+      '',
+    );
     if (textNoTrack.trim().isEmpty) {
       textNoTrack = basename;
     }
@@ -269,8 +268,9 @@ class MetadataCleaningService {
 
         if (RegExp(r'^\d+$').hasMatch(artistCandidate)) {
           return ParsedSongInfo(
-            cleanedTitle:
-                titleCandidate.isNotEmpty ? titleCandidate : cleanedFull,
+            cleanedTitle: titleCandidate.isNotEmpty
+                ? titleCandidate
+                : cleanedFull,
             cleanedArtist: null,
             trackNumber: trackNumber ?? int.tryParse(artistCandidate),
             isTagSuspicious: false,
@@ -305,8 +305,10 @@ class MetadataCleaningService {
     String? rawTitle,
     String? rawArtist,
   }) {
-    var cleanRawTitle =
-        rawTitle != null ? p.basenameWithoutExtension(rawTitle) : null;
+    var cleanRawTitle = rawTitle?.replaceAll(
+      RegExp(r'\.(mp3|wav|flac|m4a|ogg|aac|wma)$', caseSensitive: false),
+      '',
+    );
     final titleSuspicious = isSuspicious(cleanRawTitle);
     final artistSuspicious = isSuspicious(rawArtist);
 
@@ -327,8 +329,7 @@ class MetadataCleaningService {
       if (cleanedTitle.isNotEmpty) {
         return ParsedSongInfo(
           cleanedTitle: cleanedTitle,
-          cleanedArtist:
-              cleanedArtist.isNotEmpty ? cleanedArtist : null,
+          cleanedArtist: cleanedArtist.isNotEmpty ? cleanedArtist : null,
           isTagSuspicious: false,
           rawTitle: rawTitle,
           rawArtist: rawArtist,
@@ -340,8 +341,9 @@ class MetadataCleaningService {
     final fromFilename = parseFilename(filePath);
     return ParsedSongInfo(
       cleanedTitle: fromFilename.cleanedTitle,
-      cleanedArtist: fromFilename.cleanedArtist ??
-          (rawArtist != null && !artistSuspicious
+      cleanedArtist:
+          fromFilename.cleanedArtist ??
+          (!artistSuspicious && rawArtist != null
               ? cleanText(rawArtist)
               : null),
       trackNumber: fromFilename.trackNumber,

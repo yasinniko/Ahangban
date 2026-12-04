@@ -14,7 +14,7 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:uuid/uuid.dart';
 
-typedef FingerprintFn = AcousticFingerprintResult Function({
+typedef FingerprintFn = Future<AcousticFingerprintResult> Function({
   required String path,
 });
 
@@ -59,7 +59,7 @@ class EnrichMetadataUseCase {
 
         AcousticFingerprintResult? fp;
         try {
-          fp = _fingerprintFn(path: song.filePath);
+          fp = await _fingerprintFn(path: song.filePath);
         } catch (error) {
           _logger.error(
             'Fingerprint failed for ${song.filePath}',
