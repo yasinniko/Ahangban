@@ -51,23 +51,26 @@ void main() {
 
       final tagEditor = RustTagEditorRepository.forTesting(
         logger,
-        _readTags: ({required String path}) => const AudioTags(
+        readTags: ({required String path}) async => const AudioTags(
           title: 'Real Song Title',
           artist: 'Real Artist Name',
           album: 'Real Album Title',
           year: 2024,
           track: 1,
         ),
-        _writeTags: ({required String path, required AudioTags tags}) => path,
-        _moveFile:
-            ({required String sourcePath, required String destinationPath}) =>
-                destinationPath,
+        writeTags: ({required String path, required AudioTags tags}) async =>
+            path,
+        moveFile:
+            ({
+              required String sourcePath,
+              required String destinationPath,
+            }) async => destinationPath,
       );
 
       final executor = JobExecutor.forTesting(
         jobQueueRepo,
         logger,
-        ({required path}) => 'probe_ok',
+        ({required path}) async => 'probe_ok',
         library: musicLibraryRepo,
         tagEditor: tagEditor,
       );
@@ -104,17 +107,20 @@ void main() {
 
         final tagEditor = RustTagEditorRepository.forTesting(
           logger,
-          _readTags: ({required String path}) => const AudioTags(),
-          _writeTags: ({required String path, required AudioTags tags}) => path,
-          _moveFile:
-              ({required String sourcePath, required String destinationPath}) =>
-                  destinationPath,
+          readTags: ({required String path}) async => const AudioTags(),
+          writeTags: ({required String path, required AudioTags tags}) async =>
+              path,
+          moveFile:
+              ({
+                required String sourcePath,
+                required String destinationPath,
+              }) async => destinationPath,
         );
 
         final executor = JobExecutor.forTesting(
           jobQueueRepo,
           logger,
-          ({required path}) => 'probe_ok',
+          ({required path}) async => 'probe_ok',
           library: musicLibraryRepo,
           tagEditor: tagEditor,
         );
@@ -149,20 +155,23 @@ void main() {
 
         final tagEditor = RustTagEditorRepository.forTesting(
           logger,
-          _readTags: ({required String path}) => const AudioTags(
+          readTags: ({required String path}) async => const AudioTags(
             title: 'bloghaa.com @iromusic 320',
             artist: 'www.upmusic.com',
           ),
-          _writeTags: ({required String path, required AudioTags tags}) => path,
-          _moveFile:
-              ({required String sourcePath, required String destinationPath}) =>
-                  destinationPath,
+          writeTags: ({required String path, required AudioTags tags}) async =>
+              path,
+          moveFile:
+              ({
+                required String sourcePath,
+                required String destinationPath,
+              }) async => destinationPath,
         );
 
         final executor = JobExecutor.forTesting(
           jobQueueRepo,
           logger,
-          ({required path}) => 'probe_ok',
+          ({required path}) async => 'probe_ok',
           library: musicLibraryRepo,
           tagEditor: tagEditor,
         );
@@ -185,6 +194,59 @@ void main() {
 
         expect(song.title, 'Alijenab');
         expect(song.artistName, 'Evan Band');
+      },
+    );
+
+    test(
+      'AudioParse job falls back to filename for ad domain tags (bloghaa.com/upmusic.com)',
+      () async {
+        final mp3File = File(
+          p.join(tempDir.path, 'Reza Sadeghi - Hichi Yani.mp3'),
+        )..writeAsStringSync('DUMMY_MP3');
+
+        final tagEditor = RustTagEditorRepository.forTesting(
+          logger,
+          readTags: ({required String path}) async => const AudioTags(
+            title: 'today.bloghaa.com [128]',
+            artist: 'mahanmusic.net',
+            album: 'Iromusic',
+          ),
+          writeTags: ({required String path, required AudioTags tags}) async =>
+              path,
+          moveFile:
+              ({
+                required String sourcePath,
+                required String destinationPath,
+              }) async => destinationPath,
+        );
+
+        final executor = JobExecutor.forTesting(
+          jobQueueRepo,
+          logger,
+          ({required path}) async => 'probe_ok',
+          library: musicLibraryRepo,
+          tagEditor: tagEditor,
+        );
+
+        final job = Job(
+          id: 'job_ad_domain_tags',
+          type: JobType.audioParse,
+          status: JobStatus.pending,
+          createdAt: DateTime.now(),
+          payload: {'filePath': mp3File.path},
+        );
+        await jobQueueRepo.enqueue(job).run();
+
+        await executor.execute(job).run();
+
+        final songResult = await musicLibraryRepo
+            .findSongByFilePath(mp3File.path)
+            .run();
+        final song = songResult.toOption().toNullable()!;
+
+        expect(song.title, 'Hichi Yani');
+        expect(song.artistName, 'Reza Sadeghi');
+        expect(song.albumTitle, isNull);
       },
     );
   });
