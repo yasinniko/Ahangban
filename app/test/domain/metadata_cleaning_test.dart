@@ -46,23 +46,71 @@ void main() {
       expect(res.cleanedTitle, equals('Without Me'));
     });
 
-    test('5. Parentheses/brackets (FT. X & Remix preserved; 1, 320, sites removed)', () {
-      final text1 = service.cleanText(
-        '03 - Arta - Erade Kon (Ft Koorosh & Khashayar SR)',
-      );
-      expect(text1, equals('Arta - Erade Kon (Ft Koorosh & Khashayar SR)'));
+    test(
+      '5. Parentheses/brackets (FT. X & Remix preserved; 1, 320, sites removed)',
+      () {
+        final text1 = service.cleanText(
+          '03 - Arta - Erade Kon (Ft Koorosh & Khashayar SR)',
+        );
+        expect(text1, equals('Arta - Erade Kon (Ft Koorosh & Khashayar SR)'));
 
-      final text2 = service.cleanText('Hoorosh_Band_-_Mah_Pishooni_(Remix)');
-      expect(text2, equals('Hoorosh Band - Mah Pishooni (Remix)'));
+        final text2 = service.cleanText('Hoorosh_Band_-_Mah_Pishooni_(Remix)');
+        expect(text2, equals('Hoorosh Band - Mah Pishooni (Remix)'));
 
-      final text3 = service.cleanText('Song (1) (320) [Today.bloghaa.com]');
-      expect(text3, equals('Song'));
-    });
+        final text3 = service.cleanText('Song (1) (320) [Today.bloghaa.com]');
+        expect(text3, equals('Song'));
+      },
+    );
 
     test('6. No title ends with dangling hyphens or open brackets', () {
       final text = service.cleanText('BehnamBani-FaghatBoro-');
       expect(text, equals('BehnamBani-FaghatBoro'));
       expect(text.endsWith('-'), isFalse);
     });
+
+    test('7. Purely numeric filenames must remain unchanged', () {
+      expect(service.cleanText('5081620'), equals('5081620'));
+      expect(service.cleanText('150255706'), equals('150255706'));
+      expect(service.cleanText('1394100601'), equals('1394100601'));
+      expect(service.cleanText('95043009'), equals('95043009'));
+    });
+
+    test(
+      '8. Phone numbers and ad handles stripped leaving valid text (Javid & Mehdi Akbari)',
+      () {
+        final text1 = service.cleanText('0915-822-3426 Javid');
+        expect(text1, equals('Javid'));
+
+        final text2 = service.cleanText('@wwwmehdiakbariir');
+        expect(text2, equals('mehdiakbariir'));
+      },
+    );
+
+    test(
+      '9. Trailing hyphen track number (Banifateme Shab 18 Ramezan 95-03.mp3)',
+      () {
+        final res = service.parseFilename(
+          'Banifateme Shab 18 Ramezan 95-03.mp3',
+        );
+        expect(res.trackNumber, equals(3));
+        expect(res.cleanedTitle, equals('Banifateme Shab 18 Ramezan 95'));
+      },
+    );
+
+    test(
+      '10. Valid ID3 title preserved when raw artist is ad domain (Banifateme)',
+      () {
+        final queryInfo = service.buildQueryInfo(
+          filePath: 'Banifateme Shab 18 Ramezan 95-03.mp3',
+          rawTitle: 'Banifateme',
+          rawArtist: 'www.ChadoreKhaki.com',
+        );
+        expect(queryInfo.cleanedTitle, equals('Banifateme'));
+        expect(
+          queryInfo.cleanedArtist,
+          equals('Banifateme Shab 18 Ramezan 95'),
+        );
+      },
+    );
   });
 }

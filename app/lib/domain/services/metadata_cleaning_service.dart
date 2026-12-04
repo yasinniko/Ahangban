@@ -2,8 +2,6 @@ import 'package:injectable/injectable.dart';
 import 'package:path/path.dart' as p;
 
 /// Configuration for ad, domain, and quality token cleaning.
-///
-/// Fully configurable to satisfy requirement of non-hardcoded rules.
 @lazySingleton
 class MetadataCleaningConfig {
   const MetadataCleaningConfig({
@@ -30,6 +28,7 @@ class MetadataCleaningConfig {
       'musicfars.ir',
       'turkey_mosic',
       'fakequiz',
+      'chadorekhaki.com',
     ],
     this.adWords = const [
       'iromusic',
@@ -45,6 +44,7 @@ class MetadataCleaningConfig {
       'mp3indir',
       'mp3indirdur',
       'mp3indirco',
+      'chadorekhaki',
     ],
     this.qualityTokens = const [
       '320',
@@ -85,15 +85,7 @@ class ParsedSongInfo {
   final String source; // 'tag' or 'filename'
 }
 
-/// Domain service for input cleaning and query construction (Phase 3).
-///
-/// Rules:
-/// - Cleaning is ONLY for constructing queries and search comparisons.
-/// - Original tag in the database is saved UNCHANGED.
-/// - Removes ~, @channel_name, blog/site domains, (320), [320], (1),
-///   leading track numbers, and redundant underscores.
-/// - Preserves version tags like (Remix) and feature tags like (Ft. X).
-/// - Ensures no titles end with dangling hyphens or open brackets.
+/// Domain service for input cleaning and query construction.
 @lazySingleton
 class MetadataCleaningService {
   MetadataCleaningService({MetadataCleaningConfig? config})
@@ -103,28 +95,35 @@ class MetadataCleaningService {
 
   /// Cleans text for query building without altering original database tags.
   String cleanText(String text) {
-    if (text.trim().isEmpty) return '';
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return '';
 
-    var result = text;
+    // RULE A: Purely numeric inputs must remain UNCHANGED
+    if (RegExp(r'^\d+$').hasMatch(trimmed)) {
+      return trimmed;
+    }
+
+    var result = trimmed;
 
     // Remove ~ symbol
     result = result.replaceAll('~', '');
 
-    // Remove specific quality/ad tags in parentheses/brackets:
-    // e.g. (320), [320], (128), [128], (1), (2), (www.site), [Today.bloghaa.com], (Iromusic), (UpMusic), etc.
-    // PRESERVES (FT. X), (feat. X), (Remix), (Live), (Cover), (Acoustic)!
+    // Remove phone numbers e.g. 0915-822-3426 or 09121234567
+    result = result.replaceAll(
+      RegExp(r'\b\d{3,5}[\.\-_]\d{3,4}[\.\-_]\d{3,4}\b|\b09\d{9}\b'),
+      '',
+    );
+
+    // Remove quality/ad tags in parentheses/brackets e.g. (320), [320], (Today.bloghaa.com)
     result = result.replaceAll(
       RegExp(
-        r'[\(\[\{][^\)\]\}]*(\b\d{1,3}\b|bloghaa|iromusic|upmusic|musictarin|mahanmusic|320|128|256|160|HIGH|www\.|http|\.com|\.ir|\.net|\.ru)[^\)\]\}]*[\)\]\}]',
+        r'[\(\[\{][^\)\]\}]*(\b\d{1,3}\b|bloghaa|iromusic|upmusic|musictarin|mahanmusic|chadorekhaki|320|128|256|160|HIGH|www\.|http|\.com|\.ir|\.net|\.ru)[^\)\]\}]*[\)\]\}]',
         caseSensitive: false,
       ),
       '',
     );
 
-    // Remove standalone @channel_name handles
-    result = result.replaceAll(RegExp(r'@[a-zA-Z0-9_\-\.]+'), '');
-
-    // Remove web domains (e.g. Today.bloghaa.com, Ahang-baran.ir, mahanmusic.net)
+    // Strip web domains (e.g. Today.bloghaa.com, Ahang-baran.ir, mahanmusic.net, www.ChadoreKhaki.com)
     result = result.replaceAll(
       RegExp(
         r'(https?://)?(www\.)?[a-zA-Z0-9\-_]+\.(com|net|ir|ru|org|co|io)',
@@ -132,6 +131,10 @@ class MetadataCleaningService {
       ),
       '',
     );
+
+    // Remove standalone @channel_name handles & www prefix
+    result = result.replaceAll('@', '');
+    result = result.replaceAll(RegExp(r'\bwww', caseSensitive: false), '');
 
     // Replace redundant _-_ with " - " and lone underscores with spaces
     result = result.replaceAll('_-_', ' - ');
@@ -157,9 +160,19 @@ class MetadataCleaningService {
       );
     }
 
-    // Remove leading track numbers: "01. ", "01 - ", "01._", "03 ", "04_", "115 - "
-    result = result.replaceFirst(RegExp(r'^\s*\d{1,4}\s*[\.\-_]\s*'), '');
-    result = result.replaceFirst(RegExp(r'^\s*\d{1,3}\s+'), '');
+    // Remove leading track numbers ONLY IF remaining text is not empty and NOT purely numeric
+    final candidateWithoutTrack = result.replaceFirst(
+      RegExp(r'^\s*\d{1,4}\s*[\.\-_]\s*'),
+      '',
+    );
+    final candidate2 = candidateWithoutTrack.replaceFirst(
+      RegExp(r'^\s*\d{1,3}\s+'),
+      '',
+    );
+    if (candidate2.trim().isNotEmpty &&
+        !RegExp(r'^\d+$').hasMatch(candidate2.trim())) {
+      result = candidate2;
+    }
 
     // Remove empty brackets
     result = result.replaceAll(RegExp(r'[\(\[\{]\s*[\)\]\}]'), '');
@@ -171,7 +184,7 @@ class MetadataCleaningService {
     // Collapse whitespace
     result = result.replaceAll(RegExp(r'\s+'), ' ').trim();
 
-    return result;
+    return result.isEmpty ? trimmed : result;
   }
 
   /// Checks if a tag title or artist string contains suspicious ad patterns.
@@ -189,7 +202,8 @@ class MetadataCleaningService {
         lower.contains('iromusic') ||
         lower.contains('upmusic') ||
         lower.contains('musictarin') ||
-        lower.contains('mahanmusic')) {
+        lower.contains('mahanmusic') ||
+        lower.contains('chadorekhaki')) {
       return true;
     }
 
@@ -201,36 +215,49 @@ class MetadataCleaningService {
 
   /// Parses filename for structured patterns:
   /// - "NN. Artist - Title" / "Artist - Title"
+  /// - "Title - NN"
   /// - "NN Title" / "Title"
   /// - "Without-Me-HALSEY"
   ParsedSongInfo parseFilename(String filePath) {
-    final basename = p.basenameWithoutExtension(filePath);
+    var basename = p.basenameWithoutExtension(filePath);
 
-    // 1. Extract leading track number e.g. "01.", "02. ", "03 - ", "16 - "
+    // 1. Check trailing track number e.g. "Banifateme Shab 18 Ramezan 95-03"
     int? trackNumber;
-    final trackMatch = RegExp(
-      r'^\s*(\d{1,3})\s*[\.\-_]*\s*',
+    final trailingTrackMatch = RegExp(
+      r'\s*[\-–—]\s*(\d{1,3})$',
     ).firstMatch(basename);
-    if (trackMatch != null) {
-      trackNumber = int.tryParse(trackMatch.group(1)!);
+    if (trailingTrackMatch != null) {
+      trackNumber = int.tryParse(trailingTrackMatch.group(1)!);
+      basename = basename.substring(0, trailingTrackMatch.start).trim();
     }
 
-    // Strip leading track number
+    // 2. Extract leading track number e.g. "01.", "02. ", "03 - ", "16 - "
+    if (trackNumber == null) {
+      final trackMatch = RegExp(
+        r'^\s*(\d{1,3})\s*[\.\-_]*\s*',
+      ).firstMatch(basename);
+      if (trackMatch != null) {
+        trackNumber = int.tryParse(trackMatch.group(1)!);
+      }
+    }
+
+    // Strip leading track number if remaining text is not purely numeric
     var textNoTrack = basename.replaceFirst(
       RegExp(r'^\s*\d{1,3}\s*[\.\-_]*\s*'),
       '',
     );
-    if (textNoTrack.trim().isEmpty) {
+    if (textNoTrack.trim().isEmpty ||
+        RegExp(r'^\d+$').hasMatch(textNoTrack.trim())) {
       textNoTrack = basename;
     }
 
     final cleanedFull = cleanText(textNoTrack);
 
     // Connected hyphenated names e.g. "Without-Me-HALSEY"
-    if (textNoTrack.contains('-') &&
-        !textNoTrack.contains(' - ') &&
-        !textNoTrack.contains(' – ')) {
-      final parts = textNoTrack
+    if (cleanedFull.contains('-') &&
+        !cleanedFull.contains(' - ') &&
+        !cleanedFull.contains(' – ')) {
+      final parts = cleanedFull
           .split('-')
           .map(cleanText)
           .where((s) => s.isNotEmpty)
@@ -298,8 +325,6 @@ class MetadataCleaningService {
   }
 
   /// Evaluates tags and filename to build clean query info for search.
-  ///
-  /// If tags are suspicious or missing, filename is used as a second source.
   ParsedSongInfo buildQueryInfo({
     required String filePath,
     String? rawTitle,
@@ -316,29 +341,29 @@ class MetadataCleaningService {
     final titleHasDash =
         cleanRawTitle != null && dashRegex.hasMatch(cleanRawTitle);
 
+    final fromFilename = parseFilename(filePath);
+
+    // If ID3 title is valid (not suspicious e.g. "Banifateme"), prefer ID3 title
     if (!titleSuspicious &&
         cleanRawTitle != null &&
         cleanRawTitle.trim().isNotEmpty &&
-        !titleHasDash &&
-        !artistSuspicious &&
-        rawArtist != null &&
-        rawArtist.trim().isNotEmpty) {
+        !titleHasDash) {
       final cleanedTitle = cleanText(cleanRawTitle);
-      final cleanedArtist = cleanText(rawArtist);
+      final cleanedArtist = !artistSuspicious && rawArtist != null
+          ? cleanText(rawArtist)
+          : (fromFilename.cleanedTitle ?? fromFilename.cleanedArtist);
 
-      if (cleanedTitle.isNotEmpty) {
-        return ParsedSongInfo(
-          cleanedTitle: cleanedTitle,
-          cleanedArtist: cleanedArtist.isNotEmpty ? cleanedArtist : null,
-          isTagSuspicious: false,
-          rawTitle: rawTitle,
-          rawArtist: rawArtist,
-          source: 'tag',
-        );
-      }
+      return ParsedSongInfo(
+        cleanedTitle: cleanedTitle,
+        cleanedArtist: cleanedArtist,
+        trackNumber: fromFilename.trackNumber,
+        isTagSuspicious: false,
+        rawTitle: rawTitle,
+        rawArtist: rawArtist,
+        source: 'tag',
+      );
     }
 
-    final fromFilename = parseFilename(filePath);
     return ParsedSongInfo(
       cleanedTitle: fromFilename.cleanedTitle,
       cleanedArtist:
