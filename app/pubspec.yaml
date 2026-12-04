@@ -19,7 +19,7 @@ dependencies:
   logger: ^2.7.0
   drift: ^2.34.3
   sqlite3_flutter_libs: ^0.6.0+eol
-  flutter_rust_bridge: ^2.12.0
+  flutter_rust_bridge: 2.12.0
   path_provider: ^2.1.6
   path: ^1.9.1
   musesync_audio:
