@@ -109,8 +109,3 @@ pub(in crate::api) struct DecodedInfo {
     pub channels: usize,
     pub frames: u64,
 }
-impl DecodedInfo {
-    pub fn duration_secs(&self) -> f64 {
-        self.frames as f64 / self.sample_rate as f64
-    }
-}

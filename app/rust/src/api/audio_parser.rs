@@ -43,17 +43,18 @@ pub fn generate_acoustic_fingerprint(path: String) -> Result<AcousticFingerprint
         Ok(())
     })?;
     printer.finish();
+    let duration_secs = info.frames as f64 / info.sample_rate as f64;
     if printer.fingerprint().is_empty() {
         return Ok(AcousticFingerprintResult {
             fingerprint: String::new(),
-            duration_secs: info.duration_secs(),
+            duration_secs,
             algorithm: "fingerprint_unavailable".into(),
         });
     }
     let compressed = FingerprintCompressor::from(&config).compress(printer.fingerprint());
     Ok(AcousticFingerprintResult {
         fingerprint: base64_url_no_padding(&compressed),
-        duration_secs: info.duration_secs(),
+        duration_secs,
         algorithm: "chromaprint".into(),
     })
 }
@@ -148,7 +149,7 @@ mod tests {
             })
             .unwrap_or_else(|e| panic!("{name}: {e}"));
             assert!(
-                (info.duration_secs() - 2.0).abs() < 0.15,
+                (info.frames as f64 / info.sample_rate as f64 - 2.0).abs() < 0.15,
                 "{name}: {info:?}"
             );
         }

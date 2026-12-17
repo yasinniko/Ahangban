@@ -6,33 +6,29 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `chroma_fingerprint_from_pcm`, `find_wav_data_chunk`, `fingerprint_file`, `fingerprint_wav`
+// These functions are ignored because they are not marked as `pub`: `base64_url_no_padding`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Day-1 audio parsing probe for Phase 1 foundation.
 Future<String> parseAudioProbe({required String path}) =>
     RustLib.instance.api.crateApiAudioParserParseAudioProbe(path: path);
 
-/// Generate an acoustic fingerprint for [path] without uploading audio.
-///
-/// Supported foundation formats: uncompressed WAV (PCM). Other containers
-/// return an error so callers can fall back to metadata-only matching.
+/// Generate a local Chromaprint fingerprint. No audio is uploaded.
+/// The first 120 seconds are fingerprinted, matching fpcalc's default limit.
+/// Duration is measured over the entire decoded stream.
 Future<AcousticFingerprintResult> generateAcousticFingerprint({
   required String path,
 }) => RustLib.instance.api.crateApiAudioParserGenerateAcousticFingerprint(
   path: path,
 );
 
-/// Chromaprint-style acoustic fingerprint generated **locally**.
-///
-/// The audio file never leaves the device. Only the compact fingerprint string
-/// (and duration) are returned for AcoustID lookups.
+/// Locally generated Chromaprint fingerprint and measured decoded duration.
 class AcousticFingerprintResult {
   final String fingerprint;
   final double durationSecs;
 
-  /// `chromaprint_lite` — pure-Rust chroma energy fingerprint suitable for
-  /// local matching / AcoustID submission once wired with a full decoder.
+  /// `chromaprint` for the compressed, URL-safe fingerprint or
+  /// `fingerprint_unavailable` when no fingerprint could be generated.
   final String algorithm;
 
   const AcousticFingerprintResult({

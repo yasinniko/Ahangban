@@ -42,7 +42,9 @@ pub fn inspect_audio_file(path: String) -> AudioInspectionResult {
                     Ok(())
                 }) {
                     Ok(info) => {
-                        result.duration_ms = Some((info.duration_secs() * 1000.0).round() as i64);
+                        result.duration_ms = Some(
+                            (info.frames as f64 * 1000.0 / info.sample_rate as f64).round() as i64,
+                        );
                         result.sample_rate_hz = Some(info.sample_rate as i32);
                         result.channels = Some(info.channels as i32);
                     }

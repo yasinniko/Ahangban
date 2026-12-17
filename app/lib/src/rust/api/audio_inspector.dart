@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `corrupted`, `estimate_mp3_bitrate`, `find_flac_audio_start`, `find_mpeg_sync`, `find_wav_data_chunk`, `hash_bytes_streaming`, `hash_file_range`, `id3v2_size`, `inspect_flac`, `inspect_inner`, `inspect_mp3`, `inspect_wav`, `is_id3_or_mpeg`, `is_mpeg_frame_sync`, `is_riff_wave`
+// These functions are ignored because they are not marked as `pub`: `corrupted`, `estimate_mp3_bitrate`, `find_flac_audio_start`, `find_mpeg_sync`, `find_wav_data_chunk`, `hash_file_range`, `id3v2_size`, `inspect_flac`, `inspect_inner`, `inspect_mp3`, `inspect_wav`, `is_id3_or_mpeg`, `is_mpeg_frame_sync`, `is_riff_wave`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Inspect [path] for corruption and compute an audio-payload SHA-256.
