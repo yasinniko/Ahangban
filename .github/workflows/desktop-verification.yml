@@ -60,10 +60,10 @@ jobs:
       - name: Linux package installation and launch smoke test
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y ./dist/linux/*.deb
           export XDG_DATA_HOME="$(mktemp -d)"
           export TMPDIR="$XDG_DATA_HOME"
           python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux prepare
+          sudo apt-get install -y ./dist/linux/*.deb
           status=0
           xvfb-run -a timeout --signal=TERM 15s ahangban || status=$?
           test "$status" = 124
@@ -85,19 +85,21 @@ jobs:
         shell: pwsh
         run: |
           $target = Join-Path $env:RUNNER_TEMP 'Ahangban-smoke'
-          $installer = Start-Process -WindowStyle Hidden -FilePath dist/windows/Ahangban-Setup.exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"") -Wait -PassThru
-          if ($installer.ExitCode -ne 0) { throw "Installer exited with code $($installer.ExitCode)" }
           $profile = Join-Path $env:RUNNER_TEMP 'ahangban-smoke-profile'
           New-Item -ItemType Directory -Force $profile | Out-Null
           python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows prepare
+          if ($LASTEXITCODE -ne 0) { throw "Upgrade fixture preparation failed with exit code $LASTEXITCODE" }
           $env:APPDATA = $profile
           $env:TEMP = $profile
           $env:TMP = $profile
+          $installer = Start-Process -WindowStyle Hidden -FilePath dist/windows/Ahangban-Setup.exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"") -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "Installer exited with code $($installer.ExitCode)" }
           $program = Start-Process -WindowStyle Hidden -FilePath (Join-Path $target 'ahangban.exe') -PassThru
           try {
             Start-Sleep -Seconds 10
             if ($program.HasExited) { throw "Application exited with code $($program.ExitCode)" }
             python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows verify
+            if ($LASTEXITCODE -ne 0) { throw "Upgrade fixture verification failed with exit code $LASTEXITCODE" }
             if (!(Test-Path -LiteralPath (Join-Path $profile 'Ahangban/ahangban_database.sqlite'))) { throw 'Application did not initialize the isolated database' }
           } finally {
             if (!$program.HasExited) { Stop-Process -Id $program.Id }

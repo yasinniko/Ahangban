@@ -8,7 +8,9 @@ current package starts against that profile, runs Drift migrations, and the
 fixture verifier checks schema version 7, preserved data, and representative
 post-migration tables. This is deliberately useful when the prior release
 package is not available to the runner; it is not a substitute for testing a
-real prior installer in a release rehearsal.
+real prior R003 package in an in-place upgrade rehearsal. The fixture is
+created before package installation so the workflow also detects installers
+that unexpectedly replace or reset the user profile.
 
 The smoke checks use an isolated data directory, assert the database exists,
 and fail if the process exits early. The Linux check runs the installed

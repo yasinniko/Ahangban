@@ -6,6 +6,7 @@ lets package CI verify that an upgrade keeps user data when the old package is
 not available in the runner cache.
 """
 import argparse
+import os
 import sqlite3
 from pathlib import Path
 
@@ -19,18 +20,27 @@ def db_path(profile: Path, platform: str) -> Path:
 
 def prepare(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    if path.exists():
-        path.unlink()
-    with sqlite3.connect(path) as db:
-        db.executescript("""
-            PRAGMA user_version = 1;
-            CREATE TABLE app_metas (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              key TEXT NOT NULL UNIQUE,
-              value TEXT NOT NULL
-            );
-        """)
-        db.execute("INSERT INTO app_metas(key, value) VALUES (?, ?)", (SENTINEL_KEY, SENTINEL_VALUE))
+    # Never overwrite a profile: callers must provide a fresh, isolated root.
+    # O_EXCL also closes the race between checking and creating the fixture.
+    try:
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+    except FileExistsError as exc:
+        raise SystemExit(f"refusing to overwrite existing database: {path}") from exc
+    os.close(fd)
+    try:
+        with sqlite3.connect(path) as db:
+            db.executescript("""
+                PRAGMA user_version = 1;
+                CREATE TABLE app_metas (
+                  id INTEGER PRIMARY KEY AUTOINCREMENT,
+                  key TEXT NOT NULL UNIQUE,
+                  value TEXT NOT NULL
+                );
+            """)
+            db.execute("INSERT INTO app_metas(key, value) VALUES (?, ?)", (SENTINEL_KEY, SENTINEL_VALUE))
+    except Exception:
+        path.unlink(missing_ok=True)
+        raise
 
 
 def verify(path: Path) -> None:
