@@ -27,7 +27,9 @@ class BootstrapUseCase {
           );
       _logger.debug('Drift background isolate connection verified');
 
-      final interrupted = await FileOperationJournal(_database).interrupted();
+      final journal = FileOperationJournal(_database);
+      await journal.completeDatabaseCommitted();
+      final interrupted = await journal.interrupted();
       if (interrupted.isNotEmpty) {
         _logger.error(
           'File operations require recovery: ${interrupted.join(', ')}',

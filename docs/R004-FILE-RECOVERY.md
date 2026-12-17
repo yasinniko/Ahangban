@@ -18,8 +18,10 @@ The observations are sequential and can become stale immediately.
 4. Resolve the file and library state with verified backups available. Keep the
    journal record for investigation until the operation has been reconciled.
 
-Native moves currently refuse sidecar pairs and cross-volume moves. No automatic
-replay, deletion, or rollback is performed. Same-volume moves use the operating
-system's no-replace rename on Windows and Linux x86-64. Unsupported platforms
+At startup, entries already marked `databaseCommitted` are marked `completed`
+in the journal. This changes journal metadata only. Earlier phases remain for
+manual review. Native moves currently refuse sidecar pairs and cross-volume
+moves. No automatic file replay, deletion, or rollback is performed. Same-volume
+moves use the operating system's no-replace rename on Windows and Linux x86-64. Unsupported platforms
 or filesystems refuse the operation. Path changes by other processes during
 preflight remain a risk.

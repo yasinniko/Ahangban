@@ -84,6 +84,30 @@ class FileOperationJournal {
     ];
   }
 
+  /// Finish entries whose database commit was already recorded. This only
+  /// updates journal metadata and never accesses media paths. Earlier phases
+  /// remain available for manual review.
+  Future<int> completeDatabaseCommitted() async {
+    return _db.transaction(() async {
+      final rows = await (_db.select(
+        _db.appMetas,
+      )..where((table) => table.key.like('$_keyPrefix%'))).get();
+      var completed = 0;
+      for (final row in rows) {
+        final state = jsonDecode(row.value) as Map<String, dynamic>;
+        if (state['phase'] != FileOperationPhase.databaseCommitted.name) {
+          continue;
+        }
+        state['phase'] = FileOperationPhase.completed.name;
+        await (_db.update(_db.appMetas)
+              ..where((table) => table.id.equals(row.id)))
+            .write(AppMetasCompanion(value: Value(jsonEncode(state))));
+        completed++;
+      }
+      return completed;
+    });
+  }
+
   /// Collect evidence without changing files or advancing journal phases.
   /// Unreadable files propagate an error so they cannot be mistaken for absent
   /// or verified content. Links are reported without following them.

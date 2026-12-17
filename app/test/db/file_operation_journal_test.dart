@@ -95,6 +95,42 @@ void main() {
       expect(await journal.interrupted(), ['move']);
     },
   );
+  test(
+    'startup completes only recorded database commits without touching files',
+    () async {
+      final root = await Directory.systemTemp.createTemp('ahangban-commit-');
+      addTearDown(() => root.delete(recursive: true));
+      final disk = File(p.join(root.path, 'library.sqlite'));
+      final media = File(p.join(root.path, 'media.wav'));
+      await media.writeAsString('preserve');
+      final original = AppDatabase.forTesting(NativeDatabase(disk));
+      final journal = FileOperationJournal(original);
+      for (final id in ['committed', 'interrupted']) {
+        await journal.prepare(id, {'beforePath': media.path});
+        await journal.advance(id, FileOperationPhase.executing);
+        await journal.advance(id, FileOperationPhase.fileCommitted);
+      }
+      await journal.advance('committed', FileOperationPhase.databaseCommitted);
+      await original.close();
+
+      final reopened = AppDatabase.forTesting(NativeDatabase(disk));
+      addTearDown(reopened.close);
+      final recovery = FileOperationJournal(reopened);
+      expect(await recovery.completeDatabaseCommitted(), 1);
+      expect(await recovery.completeDatabaseCommitted(), 0);
+      expect(await recovery.interrupted(), ['interrupted']);
+      expect(
+        (await recovery.inspect('committed')).phase,
+        FileOperationPhase.completed,
+      );
+      expect(
+        (await recovery.inspect('interrupted')).phase,
+        FileOperationPhase.fileCommitted,
+      );
+      expect(await media.readAsString(), 'preserve');
+    },
+  );
+
   test('journal survives restart and rejects duplicate intent', () async {
     final root = await Directory.systemTemp.createTemp(
       'ahangban-journal-test-',
