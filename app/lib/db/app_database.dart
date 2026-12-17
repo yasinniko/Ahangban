@@ -293,18 +293,21 @@ class AppDatabase extends _$AppDatabase {
             } catch (_) {}
           }
           cleanupTempFiles();
-          if (renamedWal)
+          if (renamedWal) {
             try {
               File('$newPath-wal').deleteSync();
             } catch (_) {}
-          if (renamedShm)
+          }
+          if (renamedShm) {
             try {
               File('$newPath-shm').deleteSync();
             } catch (_) {}
-          if (renamedMain)
+          }
+          if (renamedMain) {
             try {
               File(newPath).deleteSync();
             } catch (_) {}
+          }
         }
       }
     }

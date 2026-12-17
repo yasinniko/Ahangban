@@ -220,7 +220,7 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
         const SizedBox(height: 8),
         DropdownButtonFormField<String>(
           key: const Key('languageSelector'),
-          value: ref.watch(localeProvider),
+          initialValue: ref.watch(localeProvider),
           decoration: const InputDecoration(
             labelText: 'Language / زبان',
             border: OutlineInputBorder(),

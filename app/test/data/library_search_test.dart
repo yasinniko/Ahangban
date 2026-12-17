@@ -37,7 +37,6 @@ void main() {
           expect(result.isRight(), isTrue);
         }
       });
-      final timer = Stopwatch()..start();
       final first =
           (await repo
                   .searchSongs(
@@ -59,10 +58,6 @@ void main() {
                   )
                   .run())
               .getOrElse((_) => throw StateError('search failed'));
-      timer.stop();
-      print(
-        'Two filtered pages over 1500 songs: ${timer.elapsedMilliseconds}ms',
-      );
       expect(first, hasLength(80));
       expect(second, hasLength(80));
       expect(first.every((s) => s.genre == 'Jazz' && s.year == 2020), isTrue);
