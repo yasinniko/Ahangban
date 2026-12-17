@@ -6,24 +6,26 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `atomic_write_bytes`, `ensure_readable`, `is_mp3`, `move_file_atomic_inner`, `read_id3`, `read_tags_inner`, `replace_with_backup`, `sidecar_path`, `write_id3`, `write_tags_atomic_inner`
+// These functions are ignored because they are not marked as `pub`: `atomic_write_bytes`, `ensure_readable`, `is_mp3`, `load_id3`, `move_file_atomic_inner`, `read_id3`, `read_tags_inner`, `reject_link_components`, `replace_with_backup`, `sidecar_path`, `write_id3`, `write_tags_atomic_inner`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Read tags from an audio file (ID3 for MP3; sidecar JSON otherwise).
-AudioTags readAudioTags({required String path}) =>
+Future<AudioTags> readAudioTags({required String path}) =>
     RustLib.instance.api.crateApiTagEditorReadAudioTags(path: path);
 
 /// Atomically write tags: mutate a temp copy, then replace the original.
 ///
 /// Returns the path of the file that now holds the tags (same as [path]).
-String writeAudioTagsAtomic({required String path, required AudioTags tags}) =>
-    RustLib.instance.api.crateApiTagEditorWriteAudioTagsAtomic(
-      path: path,
-      tags: tags,
-    );
+Future<String> writeAudioTagsAtomic({
+  required String path,
+  required AudioTags tags,
+}) => RustLib.instance.api.crateApiTagEditorWriteAudioTagsAtomic(
+  path: path,
+  tags: tags,
+);
 
-/// Atomically move/rename a file, creating parent directories as needed.
-String moveFileAtomic({
+/// Move a regular file without overwriting another file. See recovery limitations.
+Future<String> moveFileAtomic({
   required String sourcePath,
   required String destinationPath,
 }) => RustLib.instance.api.crateApiTagEditorMoveFileAtomic(

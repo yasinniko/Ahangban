@@ -93,16 +93,16 @@ abstract class RustLibApi extends BaseApi {
     required String path,
   });
 
-  String crateApiTagEditorMoveFileAtomic({
+  Future<String> crateApiTagEditorMoveFileAtomic({
     required String sourcePath,
     required String destinationPath,
   });
 
   Future<String> crateApiAudioParserParseAudioProbe({required String path});
 
-  AudioTags crateApiTagEditorReadAudioTags({required String path});
+  Future<AudioTags> crateApiTagEditorReadAudioTags({required String path});
 
-  String crateApiTagEditorWriteAudioTagsAtomic({
+  Future<String> crateApiTagEditorWriteAudioTagsAtomic({
     required String path,
     required AudioTags tags,
   });
@@ -160,7 +160,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_acoustic_fingerprint_result,
-          decodeErrorData: null,
+          decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiAudioParserGenerateAcousticFingerprintConstMeta,
         argValues: [path],
@@ -263,21 +263,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "inspect_audio_file", argNames: ["path"]);
 
   @override
-  String crateApiTagEditorMoveFileAtomic({
+  Future<String> crateApiTagEditorMoveFileAtomic({
     required String sourcePath,
     required String destinationPath,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(sourcePath, serializer);
           sse_encode_String(destinationPath, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 6)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 6,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
-          decodeErrorData: null,
+          decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiTagEditorMoveFileAtomicConstMeta,
         argValues: [sourcePath, destinationPath],
@@ -321,17 +326,22 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "parse_audio_probe", argNames: ["path"]);
 
   @override
-  AudioTags crateApiTagEditorReadAudioTags({required String path}) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+  Future<AudioTags> crateApiTagEditorReadAudioTags({required String path}) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 8)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_audio_tags,
-          decodeErrorData: null,
+          decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiTagEditorReadAudioTagsConstMeta,
         argValues: [path],
@@ -344,21 +354,26 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "read_audio_tags", argNames: ["path"]);
 
   @override
-  String crateApiTagEditorWriteAudioTagsAtomic({
+  Future<String> crateApiTagEditorWriteAudioTagsAtomic({
     required String path,
     required AudioTags tags,
   }) {
-    return handler.executeSync(
-      SyncTask(
-        callFfi: () {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_String(path, serializer);
           sse_encode_box_autoadd_audio_tags(tags, serializer);
-          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 9)!;
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 9,
+            port: port_,
+          );
         },
         codec: SseCodec(
           decodeSuccessData: sse_decode_String,
-          decodeErrorData: null,
+          decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiTagEditorWriteAudioTagsAtomicConstMeta,
         argValues: [path, tags],

@@ -24,26 +24,18 @@ typedef MoveFileFn =
 @LazySingleton(as: ITagEditorRepository)
 class RustTagEditorRepository implements ITagEditorRepository {
   RustTagEditorRepository(this._logger)
-    : _readTags = (({required String path}) async => readAudioTags(path: path)),
-      _writeTags = (({required String path, required AudioTags tags}) async =>
-          writeAudioTagsAtomic(path: path, tags: tags)),
-      _moveFile =
-          (({
-            required String sourcePath,
-            required String destinationPath,
-          }) async => moveFileAtomic(
-            sourcePath: sourcePath,
-            destinationPath: destinationPath,
-          ));
+    : _readTags = readAudioTags,
+      _writeTags = writeAudioTagsAtomic,
+      _moveFile = moveFileAtomic;
 
   RustTagEditorRepository.forTesting(
     this._logger, {
     required ReadTagsFn readTags,
     required WriteTagsFn writeTags,
     required MoveFileFn moveFile,
-  })  : _readTags = readTags,
-        _writeTags = writeTags,
-        _moveFile = moveFile;
+  }) : _readTags = readTags,
+       _writeTags = writeTags,
+       _moveFile = moveFile;
 
   final AppLogger _logger;
   final ReadTagsFn _readTags;

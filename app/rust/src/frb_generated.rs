@@ -61,8 +61,8 @@ fn wire__crate__api__tag_editor__audio_tags_default_impl(port_: flutter_rust_bri
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_path = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
-                    transform_result_sse::<_, ()>((move ||  {
-                         let output_ok = Result::<_,()>::Ok(crate::api::audio_parser::generate_acoustic_fingerprint(api_path))?;   Ok(output_ok)
+                    transform_result_sse::<_, String>((move ||  {
+                         let output_ok = crate::api::audio_parser::generate_acoustic_fingerprint(api_path)?;   Ok(output_ok)
                     })())
                 } })
             }fn wire__crate__api__audio_inspector__hash_audio_payload_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
@@ -92,15 +92,16 @@ fn wire__crate__api__tag_editor__audio_tags_default_impl(port_: flutter_rust_bri
                          let output_ok = Result::<_,()>::Ok(crate::api::audio_inspector::inspect_audio_file(api_path))?;   Ok(output_ok)
                     })())
                 } })
-            }fn wire__crate__api__tag_editor__move_file_atomic_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "move_file_atomic", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || { 
+            }fn wire__crate__api__tag_editor__move_file_atomic_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "move_file_atomic", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_source_path = <String>::sse_decode(&mut deserializer);
-let api_destination_path = <String>::sse_decode(&mut deserializer);deserializer.end();
-                transform_result_sse::<_, ()>((move || {
-                     let output_ok = Result::<_,()>::Ok(crate::api::tag_editor::move_file_atomic(api_source_path, api_destination_path))?;   Ok(output_ok)
-                })()) })
+let api_destination_path = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+                    transform_result_sse::<_, String>((move ||  {
+                         let output_ok = crate::api::tag_editor::move_file_atomic(api_source_path, api_destination_path)?;   Ok(output_ok)
+                    })())
+                } })
             }fn wire__crate__api__audio_parser__parse_audio_probe_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
                 FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "parse_audio_probe", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || { 
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
@@ -110,23 +111,25 @@ let api_destination_path = <String>::sse_decode(&mut deserializer);deserializer.
                          let output_ok = Result::<_,()>::Ok(crate::api::audio_parser::parse_audio_probe(api_path))?;   Ok(output_ok)
                     })())
                 } })
-            }fn wire__crate__api__tag_editor__read_audio_tags_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "read_audio_tags", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || { 
+            }fn wire__crate__api__tag_editor__read_audio_tags_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "read_audio_tags", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
-            let api_path = <String>::sse_decode(&mut deserializer);deserializer.end();
-                transform_result_sse::<_, ()>((move || {
-                     let output_ok = Result::<_,()>::Ok(crate::api::tag_editor::read_audio_tags(api_path))?;   Ok(output_ok)
-                })()) })
-            }fn wire__crate__api__tag_editor__write_audio_tags_atomic_impl(ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
-                FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "write_audio_tags_atomic", port: None, mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync }, move || { 
+            let api_path = <String>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+                    transform_result_sse::<_, String>((move ||  {
+                         let output_ok = crate::api::tag_editor::read_audio_tags(api_path)?;   Ok(output_ok)
+                    })())
+                } })
+            }fn wire__crate__api__tag_editor__write_audio_tags_atomic_impl(port_: flutter_rust_bridge::for_generated::MessagePort,ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,rust_vec_len_: i32,data_len_: i32)  {
+                FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec,_,_>(flutter_rust_bridge::for_generated::TaskInfo{ debug_name: "write_audio_tags_atomic", port: Some(port_), mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal }, move || {
             let message = unsafe { flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(ptr_, rust_vec_len_, data_len_) };
             let mut deserializer = flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_path = <String>::sse_decode(&mut deserializer);
-let api_tags = <crate::api::tag_editor::AudioTags>::sse_decode(&mut deserializer);deserializer.end();
-                transform_result_sse::<_, ()>((move || {
-                     let output_ok = Result::<_,()>::Ok(crate::api::tag_editor::write_audio_tags_atomic(api_path, api_tags))?;   Ok(output_ok)
-                })()) })
+let api_tags = <crate::api::tag_editor::AudioTags>::sse_decode(&mut deserializer);deserializer.end(); move |context|  {
+                    transform_result_sse::<_, String>((move ||  {
+                         let output_ok = crate::api::tag_editor::write_audio_tags_atomic(api_path, api_tags)?;   Ok(output_ok)
+                    })())
+                } })
             }
 
 // Section: dart2rust
@@ -272,7 +275,10 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
 3 => wire__crate__api__audio_inspector__hash_audio_payload_impl(port, ptr, rust_vec_len, data_len),
 4 => wire__crate__api__audio_parser__init_app_impl(port, ptr, rust_vec_len, data_len),
 5 => wire__crate__api__audio_inspector__inspect_audio_file_impl(port, ptr, rust_vec_len, data_len),
+6 => wire__crate__api__tag_editor__move_file_atomic_impl(port, ptr, rust_vec_len, data_len),
 7 => wire__crate__api__audio_parser__parse_audio_probe_impl(port, ptr, rust_vec_len, data_len),
+8 => wire__crate__api__tag_editor__read_audio_tags_impl(port, ptr, rust_vec_len, data_len),
+9 => wire__crate__api__tag_editor__write_audio_tags_atomic_impl(port, ptr, rust_vec_len, data_len),
                         _ => unreachable!(),
                     }
                 }
@@ -285,9 +291,7 @@ return crate::api::tag_editor::AudioTags{title: var_title, artist: var_artist, a
                 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
                     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
                     match func_id {
-                        6 => wire__crate__api__tag_editor__move_file_atomic_impl(ptr, rust_vec_len, data_len),
-8 => wire__crate__api__tag_editor__read_audio_tags_impl(ptr, rust_vec_len, data_len),
-9 => wire__crate__api__tag_editor__write_audio_tags_atomic_impl(ptr, rust_vec_len, data_len),
+
                         _ => unreachable!(),
                     }
                 }
@@ -526,4 +530,4 @@ flutter_rust_bridge::frb_generated_boilerplate_web!();
         }
         #[cfg(target_family = "wasm")]
         pub use web::*;
-        
+

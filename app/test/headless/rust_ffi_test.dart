@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:app/src/rust/api/audio_inspector.dart';
+import 'package:app/src/rust/api/tag_editor.dart';
 import 'package:app/src/rust/frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,18 @@ void main() {
       }
 
       await RustLib.init(externalLibrary: ExternalLibrary.open(libPath));
+
+      // Ordinary native IO failures are returned over the bridge.
+      await expectLater(
+        readAudioTags(path: '${tempDir.path}/missing.mp3'),
+        throwsA(
+          isA<String>().having(
+            (message) => message,
+            'message',
+            contains('file not found'),
+          ),
+        ),
+      );
 
       // 1. Valid WAV
       final validFile = File('${tempDir.path}/valid.wav');

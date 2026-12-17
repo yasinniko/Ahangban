@@ -7,3 +7,4 @@
 - Updated the library index after file operations. Restricted duplicate quarantine to stable, byte-identical files and separated duplicate evidence tiers.
 - Added staged SQLite restore with a retained previous database. Backups reserve their destination exclusively. Linux uses the XDG data directory and failed legacy migration stops startup from opening a blank database.
 - Added dual-platform verification, package definitions, installation smoke checks, checksums, and a synthetic library benchmark.
+- Made native tag I/O asynchronous and converted expected tag and fingerprint failures to bridge errors. Limited experimental WAV fingerprint buffering to 16 MiB.

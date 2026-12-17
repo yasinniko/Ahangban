@@ -6,61 +6,66 @@ pub fn parse_audio_probe(path: String) -> String {
 /// Chromaprint-style acoustic fingerprint generated **locally**.
 ///
 /// The audio file never leaves the device. Only the compact fingerprint string
-/// (and duration) are returned for AcoustID lookups.
+/// stays local together with its measured duration.
 #[derive(Debug, Clone)]
 pub struct AcousticFingerprintResult {
     pub fingerprint: String,
     pub duration_secs: f64,
     /// `chromaprint_lite` — pure-Rust chroma energy fingerprint suitable for
-    /// local matching / AcoustID submission once wired with a full decoder.
+    /// experimental local matching only. The value is not an AcoustID fingerprint.
     pub algorithm: String,
 }
 
 /// Generate an acoustic fingerprint for [path] without uploading audio.
 ///
 /// Supported foundation formats: uncompressed WAV (PCM). Other containers
-/// return an error so callers can fall back to metadata-only matching.
-pub fn generate_acoustic_fingerprint(path: String) -> AcousticFingerprintResult {
-    match fingerprint_file(&path) {
-        Ok(result) => result,
-        Err(message) => panic!("{message}"),
-    }
+/// return an unavailable result so callers can fall back to metadata-only matching.
+pub fn generate_acoustic_fingerprint(path: String) -> Result<AcousticFingerprintResult, String> {
+    fingerprint_file(&path)
 }
 
 fn fingerprint_file(path: &str) -> Result<AcousticFingerprintResult, String> {
     use std::fs::File;
-    use std::io::Read;
+    use std::io::{Read, Seek};
 
+    // This decoder is experimental. Large/unrecognized files stay available
+    // for local indexing without buffering their contents for fingerprinting.
+    const MAX_WAV_BYTES: u64 = 16 * 1024 * 1024;
     let mut file = File::open(path).map_err(|e| format!("open failed: {e}"))?;
-    let mut bytes = Vec::new();
-    file
-        .read_to_end(&mut bytes)
-        .map_err(|e| format!("read failed: {e}"))?;
-
-    if bytes.len() >= 44 && &bytes[0..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
-        return fingerprint_wav(&bytes);
+    let mut header = [0u8; 12];
+    let read = file.read(&mut header).map_err(|e| format!("read failed: {e}"))?;
+    let recognized = read == header.len() && &header[..4] == b"RIFF" && &header[8..] == b"WAVE";
+    if !recognized || file.metadata().map_err(|e| e.to_string())?.len() > MAX_WAV_BYTES {
+        return Ok(unavailable_fingerprint());
     }
 
-    // Non-WAV (MP3, FLAC, M4A): return algorithm "fingerprint_unavailable" so callers
-    // never send synthetic raw-byte fingerprints to AcoustID.
-    let duration_secs = (bytes.len() as f64 / 32000.0).max(1.0);
-    Ok(AcousticFingerprintResult {
+    file.rewind().map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    file.take(MAX_WAV_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("read failed: {e}"))?;
+    if bytes.len() < 44 || bytes.len() as u64 > MAX_WAV_BYTES {
+        return Ok(unavailable_fingerprint());
+    }
+    fingerprint_wav(&bytes)
+}
+fn unavailable_fingerprint() -> AcousticFingerprintResult {
+    AcousticFingerprintResult {
         fingerprint: String::new(),
-        duration_secs,
-        algorithm: "fingerprint_unavailable".to_string(),
-    })
+        duration_secs: 0.0,
+        algorithm: "fingerprint_unavailable".into(),
+    }
 }
 
 fn fingerprint_wav(bytes: &[u8]) -> Result<AcousticFingerprintResult, String> {
     let channels = u16::from_le_bytes([bytes[22], bytes[23]]) as usize;
     let sample_rate = u32::from_le_bytes([bytes[24], bytes[25], bytes[26], bytes[27]]) as usize;
     let bits_per_sample = u16::from_le_bytes([bytes[34], bytes[35]]) as usize;
-    if channels == 0 || sample_rate == 0 || bits_per_sample == 0 {
+    if channels == 0 || sample_rate == 0 || !matches!(bits_per_sample, 8 | 16) {
         return Err("invalid WAV header".into());
     }
 
-    let data_offset = find_wav_data_chunk(bytes).unwrap_or(44);
-    let pcm = &bytes[data_offset.min(bytes.len())..];
+    let Some(pcm) = find_wav_data_chunk(bytes) else { return Ok(unavailable_fingerprint()); };
     let bytes_per_sample = bits_per_sample / 8;
     if bytes_per_sample == 0 {
         return Err("invalid bits per sample".into());
@@ -90,7 +95,7 @@ fn fingerprint_wav(bytes: &[u8]) -> Result<AcousticFingerprintResult, String> {
     })
 }
 
-fn find_wav_data_chunk(bytes: &[u8]) -> Option<usize> {
+fn find_wav_data_chunk(bytes: &[u8]) -> Option<&[u8]> {
     let mut offset = 12;
     while offset + 8 <= bytes.len() {
         let id = &bytes[offset..offset + 4];
@@ -101,9 +106,9 @@ fn find_wav_data_chunk(bytes: &[u8]) -> Option<usize> {
             bytes[offset + 7],
         ]) as usize;
         if id == b"data" {
-            return Some(offset + 8);
+            return bytes.get(offset + 8..(offset + 8).checked_add(size)?);
         }
-        offset += 8 + size;
+        offset = offset.checked_add(8)?.checked_add(size)?.checked_add(size % 2)?;
     }
     None
 }
@@ -182,7 +187,7 @@ mod tests {
         data.extend(vec![0u8; data_size as usize]);
 
         let path = create_temp_wav("test_valid.wav", &data);
-        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string()).unwrap();
         assert_eq!(res.algorithm, "chromaprint_lite");
         assert_eq!(res.fingerprint, "0");
 
@@ -193,7 +198,7 @@ mod tests {
     fn test_fingerprint_wav_truncated() {
         let data = b"RIFF\x10\x00\x00\x00WAV".to_vec();
         let path = create_temp_wav("test_truncated.wav", &data);
-        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string()).unwrap();
         assert_eq!(res.algorithm, "fingerprint_unavailable");
         remove_file(path).unwrap();
     }
@@ -201,7 +206,7 @@ mod tests {
     #[test]
     fn test_fingerprint_empty() {
         let path = create_temp_wav("test_empty.wav", &[]);
-        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string()).unwrap();
         assert_eq!(res.algorithm, "fingerprint_unavailable");
         remove_file(path).unwrap();
     }
@@ -209,7 +214,7 @@ mod tests {
     #[test]
     fn test_fingerprint_non_wav() {
         let path = create_temp_wav("test_mp3.mp3", b"ID3.....some mp3 data");
-        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string());
+        let res = generate_acoustic_fingerprint(path.to_str().unwrap().to_string()).unwrap();
         assert_eq!(res.algorithm, "fingerprint_unavailable");
         remove_file(path).unwrap();
     }

@@ -15,32 +15,22 @@ pub struct AudioTags {
 }
 
 /// Read tags from an audio file (ID3 for MP3; sidecar JSON otherwise).
-#[flutter_rust_bridge::frb(sync)]
-pub fn read_audio_tags(path: String) -> AudioTags {
-    match read_tags_inner(&path) {
-        Ok(tags) => tags,
-        Err(message) => panic!("{message}"),
-    }
+pub fn read_audio_tags(path: String) -> Result<AudioTags, String> {
+    read_tags_inner(&path)
 }
 
 /// Atomically write tags: mutate a temp copy, then replace the original.
 ///
 /// Returns the path of the file that now holds the tags (same as [path]).
-#[flutter_rust_bridge::frb(sync)]
-pub fn write_audio_tags_atomic(path: String, tags: AudioTags) -> String {
-    match write_tags_atomic_inner(&path, &tags) {
-        Ok(()) => path,
-        Err(message) => panic!("{message}"),
-    }
+pub fn write_audio_tags_atomic(path: String, tags: AudioTags) -> Result<String, String> {
+    write_tags_atomic_inner(&path, &tags)?;
+    Ok(path)
 }
 
 /// Move a regular file without overwriting another file. See recovery limitations.
-#[flutter_rust_bridge::frb(sync)]
-pub fn move_file_atomic(source_path: String, destination_path: String) -> String {
-    match move_file_atomic_inner(&source_path, &destination_path) {
-        Ok(()) => destination_path,
-        Err(message) => panic!("{message}"),
-    }
+pub fn move_file_atomic(source_path: String, destination_path: String) -> Result<String, String> {
+    move_file_atomic_inner(&source_path, &destination_path)?;
+    Ok(destination_path)
 }
 
 fn read_tags_inner(path: &str) -> Result<AudioTags, String> {
