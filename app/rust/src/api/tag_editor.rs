@@ -34,7 +34,7 @@ pub fn write_audio_tags_atomic(path: String, tags: AudioTags) -> String {
     }
 }
 
-/// Atomically move/rename a file, creating parent directories as needed.
+/// Move a regular file without overwriting another file. See recovery limitations.
 #[flutter_rust_bridge::frb(sync)]
 pub fn move_file_atomic(source_path: String, destination_path: String) -> String {
     match move_file_atomic_inner(&source_path, &destination_path) {
@@ -114,32 +114,33 @@ fn write_tags_atomic_inner(path: &str, tags: &AudioTags) -> Result<(), String> {
     Ok(())
 }
 
+// Conservative no-clobber move for regular files on one filesystem.
+// Hard-link publication fails if the destination exists, including dangling links.
+// Cross-volume moves and sidecar pairs require a durable recovery journal.
 fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String> {
     let src = Path::new(source);
     let dest = Path::new(destination);
-    if !src.exists() {
-        return Err(format!("source not found: {source}"));
+    let metadata = fs::symlink_metadata(src).map_err(|e| format!("source unavailable: {e}"))?;
+    if !metadata.file_type().is_file() {
+        return Err("source must be a regular file, not a symlink".into());
     }
-    if let Some(parent) = dest.parent() {
-        fs::create_dir_all(parent).map_err(|e| format!("mkdir failed: {e}"))?;
+    if src == dest {
+        return Ok(());
     }
-
-    // Same-volume rename when possible; otherwise copy+delete.
-    match fs::rename(src, dest) {
-        Ok(()) => Ok(()),
-        Err(_) => {
-            fs::copy(src, dest).map_err(|e| format!("copy failed: {e}"))?;
-            fs::remove_file(src).map_err(|e| format!("remove source failed: {e}"))?;
-            // Move sidecar if present.
-            let src_side = sidecar_path(src);
-            if src_side.exists() {
-                let dest_side = sidecar_path(dest);
-                let _ = fs::rename(&src_side, &dest_side)
-                    .or_else(|_| fs::copy(&src_side, &dest_side).and_then(|_| fs::remove_file(&src_side)));
-            }
-            Ok(())
+    for path in [sidecar_path(src), sidecar_path(dest)] {
+        match fs::symlink_metadata(&path) {
+            Ok(_) => return Err("sidecar move requires recovery-aware migration".into()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {},
+            Err(e) => return Err(format!("sidecar check failed: {e}")),
         }
     }
+    if let Some(parent) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|e| format!("mkdir failed: {e}"))?;
+    }
+    fs::hard_link(src, dest).map_err(|e| format!("safe move refused; source retained: {e}"))?;
+    // If removal fails, preserve both names for manual recovery; never delete
+    // the published destination on an ambiguous outcome.
+    fs::remove_file(src).map_err(|e| format!("source removal failed; inspect both paths: {e}"))
 }
 
 fn replace_with_backup(tmp: &Path, dest: &Path, bak: &Path) -> Result<(), String> {
@@ -237,6 +238,54 @@ fn ensure_readable(path: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn fixture(label: &str) -> PathBuf {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let dir = std::env::temp_dir().join(format!("ahangban-{label}-{}-{nonce}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn move_never_overwrites_existing_destination() {
+        let dir = fixture("collision");
+        let src = dir.join("source.mp3");
+        let dest = dir.join("destination.mp3");
+        fs::write(&src, b"source").unwrap();
+        fs::write(&dest, b"destination").unwrap();
+        let result = move_file_atomic_inner(src.to_str().unwrap(), dest.to_str().unwrap());
+        assert!(result.is_err());
+        assert_eq!(fs::read(&src).unwrap(), b"source");
+        assert_eq!(fs::read(&dest).unwrap(), b"destination");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn move_to_empty_destination_preserves_bytes() {
+        let dir = fixture("move");
+        let src = dir.join("source.mp3");
+        let dest = dir.join("new").join("destination.mp3");
+        fs::write(&src, b"source").unwrap();
+        move_file_atomic_inner(src.to_str().unwrap(), dest.to_str().unwrap()).unwrap();
+        assert!(!src.exists());
+        assert_eq!(fs::read(&dest).unwrap(), b"source");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn move_with_sidecar_refuses_without_changing_files() {
+        let dir = fixture("sidecar");
+        let src = dir.join("source.flac");
+        let dest = dir.join("destination.flac");
+        fs::write(&src, b"source").unwrap();
+        fs::write(sidecar_path(&src), b"metadata").unwrap();
+        assert!(move_file_atomic_inner(src.to_str().unwrap(), dest.to_str().unwrap()).is_err());
+        assert_eq!(fs::read(&src).unwrap(), b"source");
+        assert_eq!(fs::read(sidecar_path(&src)).unwrap(), b"metadata");
+        assert!(!dest.exists());
+        fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn mp3_tag_write_updates_id3_not_sidecar() {

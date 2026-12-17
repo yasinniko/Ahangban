@@ -65,8 +65,10 @@ class EnrichMetadataUseCase {
         final query = MetadataSearchQuery(
           title: song.title,
           filePath: song.filePath,
-          fingerprint: fp?.fingerprint,
-          durationSecs: fp?.durationSecs.round(),
+          // The bundled chromaprint_lite is not AcoustID compatible.
+          // Keep metadata search available without submitting a pseudo-fingerprint.
+          fingerprint: fp?.algorithm == 'chromaprint' ? fp?.fingerprint : null,
+          durationSecs: fp?.algorithm == 'chromaprint' ? fp?.durationSecs.round() : null,
         );
 
         final candidates = <MetadataCandidate>[];

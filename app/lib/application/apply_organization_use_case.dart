@@ -40,9 +40,17 @@ class ApplyOrganizationUseCase {
           continue;
         }
 
-        Song? beforeSong;
         final beforeRead = await _tagEditor.readTags(change.currentPath).run();
-        beforeSong = beforeRead.fold((_) => null, (s) => s);
+        final beforeFailure = beforeRead.fold<AppFailure?>((f) => f, (_) => null);
+        if (beforeFailure != null) {
+          return Left(beforeFailure);
+        }
+        final beforeSong = beforeRead.getOrElse((f) => throw StateError(f.message));
+        final tags = change.tagChanges;
+        if (tags != null &&
+            (tags.filePath != change.currentPath || tags.songId != change.songId)) {
+          return const Left(ValidationFailure('Tag request does not match preview'));
+        }
 
         TagWriteRequest? writtenTags;
         if (change.tagChanges != null) {
