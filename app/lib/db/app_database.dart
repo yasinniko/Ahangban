@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:app/core/logging/app_logger.dart';
+import 'package:app/db/database_restore.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:get_it/get_it.dart';
@@ -145,12 +146,24 @@ class AppDatabase extends _$AppDatabase {
 
   /// Directory containing the permanent application database file.
   static String get databaseDirectoryPath {
-    final appData = Platform.environment['APPDATA'] ??
-        Platform.environment['LOCALAPPDATA'];
-    final baseDir = appData != null
-        ? p.join(appData, 'Ahangban')
-        : p.join(Directory.systemTemp.path, 'Ahangban');
-    return baseDir;
+    final env = Platform.environment;
+    if (Platform.isWindows) {
+      final base = env['APPDATA'] ?? env['LOCALAPPDATA'];
+      if (base != null && p.isAbsolute(base)) return p.join(base, 'Ahangban');
+    } else if (Platform.isLinux) {
+      final data = env['XDG_DATA_HOME'];
+      if (data != null && p.isAbsolute(data)) return p.join(data, 'ahangban');
+      final home = env['HOME'];
+      if (home != null && p.isAbsolute(home)) {
+        return p.join(home, '.local', 'share', 'ahangban');
+      }
+    } else {
+      final home = env['HOME'];
+      if (home != null && p.isAbsolute(home)) {
+        return p.join(home, 'Library', 'Application Support', 'Ahangban');
+      }
+    }
+    throw StateError('The operating system did not provide an application data directory');
   }
 
   /// Absolute path of the live SQLite file (backup / restore).
@@ -161,7 +174,14 @@ class AppDatabase extends _$AppDatabase {
       dir.createSync(recursive: true);
     }
     final targetPath = p.join(dir.path, 'ahangban_database.sqlite');
-    migrateOldDatabaseIfNeeded(targetPath);
+    if (!Directory('$targetPath.restore-pending').existsSync()) {
+      final candidates = _legacyDatabasePaths;
+      final migrated = migrateOldDatabaseIfNeeded(targetPath, candidateOldPaths: candidates);
+      if (!migrated && !File(targetPath).existsSync() &&
+          candidates.any((path) => File(path).existsSync())) {
+        throw StateError('Legacy library database could not be migrated');
+      }
+    }
     return targetPath;
   }
 
@@ -173,11 +193,7 @@ class AppDatabase extends _$AppDatabase {
     if (newFile.existsSync()) {
       return false;
     }
-    candidateOldPaths ??= [
-      p.join(Directory.systemTemp.path, 'musesync_phase1.sqlite'),
-      p.join(Directory.systemTemp.path, 'musesync.sqlite'),
-      p.join(Directory.systemTemp.path, 'ahangban.sqlite'),
-    ];
+    candidateOldPaths ??= _legacyDatabasePaths;
 
     final migratingMain = File('$newPath.migrating');
     final migratingWal = File('$newPath-wal.migrating');
@@ -240,7 +256,19 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => currentSchemaVersion;
+
+  static const currentSchemaVersion = 7;
+
+  static List<String> get _legacyDatabasePaths {
+    final temp = Directory.systemTemp.path;
+    return [
+      p.join(temp, 'Ahangban', 'ahangban_database.sqlite'),
+      p.join(temp, 'musesync_phase1.sqlite'),
+      p.join(temp, 'musesync.sqlite'),
+      p.join(temp, 'ahangban.sqlite'),
+    ];
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -278,6 +306,8 @@ class AppDatabase extends _$AppDatabase {
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final file = File(AppDatabase.databaseFilePath);
+
+    await DatabaseRestore.applyPending(file.path, AppDatabase.currentSchemaVersion);
 
     // Hosts SQLite work on a dedicated background isolate.
     return NativeDatabase.createInBackground(file);

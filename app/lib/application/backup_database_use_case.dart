@@ -52,13 +52,20 @@ class BackupDatabaseUseCase {
           );
         }
         await destFile.parent.create(recursive: true);
-        // SQLite also rejects an existing nonempty destination if it appears
-        // before VACUUM INTO executes.
-
-        // Escape single quotes for the SQL literal.
-        final escaped = dest.replaceAll("'", "''");
-        await _db.customStatement("VACUUM INTO '$escaped'");
-
+        try {
+          await destFile.create(exclusive: true);
+        } on PathExistsException catch (error) {
+          return Left(
+            ConflictFailure('Backup destination already exists', cause: error),
+          );
+        }
+        await _db.customStatement('VACUUM INTO ?', [dest]);
+        final output = await destFile.open(mode: FileMode.append);
+        try {
+          await output.flush();
+        } finally {
+          await output.close();
+        }
         _logger.performance('Database backup written to $dest');
         return Right(dest);
       } catch (error) {

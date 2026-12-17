@@ -439,8 +439,8 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
       builder: (ctx) => AlertDialog(
         title: const Text('Restore database?'),
         content: const Text(
-          'The app will replace the live database and must be restarted '
-          'after restore completes.',
+          'The app will validate the backup and replace the live database '
+          'when you restart Ahangban.',
         ),
         actions: [
           TextButton(
@@ -469,14 +469,14 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
       (failure) =>
           messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (_) {
-        messages.show('Database restored. Please restart Ahangban.');
+        messages.show('Backup verified. Restart Ahangban to restore it.');
         showDialog<void>(
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
             title: const Text('Restart required'),
             content: const Text(
-              'Close and reopen Ahangban to load the restored database.',
+              'Close and reopen Ahangban to apply the verified backup.',
             ),
             actions: [
               FilledButton(
