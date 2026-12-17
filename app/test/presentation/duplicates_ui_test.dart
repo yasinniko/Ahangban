@@ -204,7 +204,7 @@ void main() {
         await tester.pumpAndSettle();
 
         // Verify group rendered
-        expect(find.text('audioHash • 2 files'), findsOneWidget);
+        expect(find.text('Audio payload hash • 2 files'), findsOneWidget);
 
         // Tap Resolve button
         await tester.tap(find.text('Resolve'));
