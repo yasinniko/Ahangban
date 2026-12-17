@@ -234,6 +234,19 @@ void main() {
   });
 
   group('Database backup', () {
+    test('rejects an existing destination without changing its bytes', () async {
+      final dir = await Directory.systemTemp.createTemp('ahangban-backup-');
+      addTearDown(() => dir.delete(recursive: true));
+      final file = File(p.join(dir.path, 'existing.sqlite'));
+      await file.writeAsString('preserve me');
+
+      final result = await BackupDatabaseUseCase(db, _SilentLogger())
+          .call(destinationPath: file.path)
+          .run();
+      expect(result.isLeft(), isTrue);
+      expect(await file.readAsString(), 'preserve me');
+    });
+
     test('VACUUM INTO creates a readable backup file', () async {
       await settings.save(const AppSettings(themeMode: 'light')).run();
       final dir = await Directory.systemTemp.createTemp('musesync-bak-');

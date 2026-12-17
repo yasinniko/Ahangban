@@ -30,10 +30,24 @@ class BackupDatabaseUseCase {
         }
 
         final destFile = File(dest);
-        await destFile.parent.create(recursive: true);
-        if (await destFile.exists()) {
-          await destFile.delete();
+        final absolute = p.normalize(p.absolute(dest));
+        final live = p.normalize(p.absolute(AppDatabase.databaseFilePath));
+        if ([live, '$live-wal', '$live-shm', '$live-journal']
+            .any((path) => p.equals(path, absolute))) {
+          return const Left(
+            ValidationFailure('Backup destination is a live database path'),
+          );
         }
+        // Never remove or overwrite existing data, including symlinks.
+        if (await FileSystemEntity.type(dest, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+          return const Left(
+            ConflictFailure('Backup destination already exists; choose a new path'),
+          );
+        }
+        await destFile.parent.create(recursive: true);
+        // SQLite also rejects an existing nonempty destination if it appears
+        // before VACUUM INTO executes.
 
         // Escape single quotes for the SQL literal.
         final escaped = dest.replaceAll("'", "''");
