@@ -204,7 +204,9 @@ fn is_mp3(path: &Path) -> bool {
 }
 
 fn sidecar_path(path: &Path) -> PathBuf {
-    PathBuf::from(format!("{}.musesync.tags.json", path.to_string_lossy()))
+    let mut name = path.as_os_str().to_os_string();
+    name.push(".musesync.tags.json");
+    PathBuf::from(name)
 }
 
 fn load_id3(path: &Path) -> Result<id3::Tag, String> {

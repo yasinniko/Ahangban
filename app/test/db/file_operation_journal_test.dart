@@ -7,6 +7,64 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
+  test('inspection preserves both files and journal phase', () async {
+    final root = await Directory.systemTemp.createTemp('ahangban-inspect-');
+    addTearDown(() => root.delete(recursive: true));
+    final db = AppDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(db.close);
+    final before = File(p.join(root.path, 'before.wav'));
+    final after = File(p.join(root.path, 'after.wav'));
+    await before.writeAsString('abc');
+    await after.writeAsString('different');
+    final journal = FileOperationJournal(db);
+    await journal.prepare('inspect', {
+      'beforePath': before.path,
+      'afterPath': after.path,
+    });
+    await journal.advance('inspect', FileOperationPhase.executing);
+    final result = await journal.inspect('inspect');
+    expect(result.phase, FileOperationPhase.executing);
+    expect(
+      result.paths.first.sha256Hex,
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+    expect(result.paths.last.sha256Hex, isNot(result.paths.first.sha256Hex));
+    expect(await before.readAsString(), 'abc');
+    expect(await after.readAsString(), 'different');
+    expect(await journal.interrupted(), ['inspect']);
+  });
+
+  test(
+    'matching published copy and conflicting destination remain untouched',
+    () async {
+      final root = await Directory.systemTemp.createTemp('ahangban-recovery-');
+      addTearDown(() => root.delete(recursive: true));
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final source = File(p.join(root.path, 'source'));
+      final target = File(p.join(root.path, 'target'));
+      await source.writeAsString('same');
+      await target.writeAsString('same');
+      final journal = FileOperationJournal(db);
+      await journal.prepare('move', {
+        'beforePath': source.path,
+        'afterPath': target.path,
+      });
+      await journal.advance('move', FileOperationPhase.executing);
+      final matching = await journal.inspect('move');
+      expect(matching.paths.first.sha256Hex, matching.paths.last.sha256Hex);
+      await target.writeAsString('collision');
+      final collision = await journal.inspect('move');
+      expect(
+        collision.paths.first.sha256Hex,
+        isNot(collision.paths.last.sha256Hex),
+      );
+      expect(collision.phase, FileOperationPhase.executing);
+      expect(await source.readAsString(), 'same');
+      expect(await target.readAsString(), 'collision');
+      expect(await journal.interrupted(), ['move']);
+    },
+  );
   test('journal survives restart and rejects duplicate intent', () async {
     final root = await Directory.systemTemp.createTemp(
       'ahangban-journal-test-',
