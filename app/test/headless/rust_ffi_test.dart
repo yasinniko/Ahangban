@@ -1,6 +1,8 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:app/src/rust/api/audio_inspector.dart';
+import 'package:app/src/rust/api/audio_parser.dart';
 import 'package:app/src/rust/api/tag_editor.dart';
 import 'package:app/src/rust/frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
@@ -99,6 +101,50 @@ void main() {
       final truncatedRes = await inspectAudioFile(path: validFile.path);
       expect(truncatedRes.isCorrupted, isTrue);
       expect(truncatedRes.corruptionReasons, contains('truncated'));
+
+      // Exercise the real fingerprint result across the native bridge.
+      final fingerprintFile = File('${tempDir.path}/fingerprint.wav');
+      const rate = 11025;
+      const frames = rate * 16;
+      final bytes = ByteData(44 + frames * 2);
+      void ascii(int offset, String value) {
+        for (var i = 0; i < value.length; i++) {
+          bytes.setUint8(offset + i, value.codeUnitAt(i));
+        }
+      }
+
+      ascii(0, 'RIFF');
+      bytes.setUint32(4, 36 + frames * 2, Endian.little);
+      ascii(8, 'WAVEfmt ');
+      bytes.setUint32(16, 16, Endian.little);
+      bytes.setUint16(20, 1, Endian.little);
+      bytes.setUint16(22, 1, Endian.little);
+      bytes.setUint32(24, rate, Endian.little);
+      bytes.setUint32(28, rate * 2, Endian.little);
+      bytes.setUint16(32, 2, Endian.little);
+      bytes.setUint16(34, 16, Endian.little);
+      ascii(36, 'data');
+      bytes.setUint32(40, frames * 2, Endian.little);
+      var phase = 0;
+      const notes = [220, 330, 247, 392, 262, 294, 349, 196];
+      for (var i = 0; i < frames; i++) {
+        final note = notes[(i ~/ (rate ~/ 2)) % notes.length];
+        phase = (phase + note * 65536 ~/ rate) & 65535;
+        final tri = (phase - 32768).abs() - 16384;
+        final tri2 = (((phase * 3) & 65535) - 32768).abs() - 16384;
+        bytes.setInt16(44 + i * 2, tri + (tri2 / 3).floor(), Endian.little);
+      }
+      fingerprintFile.writeAsBytesSync(bytes.buffer.asUint8List());
+      final fingerprint = await generateAcousticFingerprint(
+        path: fingerprintFile.path,
+      );
+      expect(fingerprint.algorithm, 'chromaprint');
+      expect(fingerprint.durationSecs, 16.0);
+      expect(fingerprint.fingerprint, isNotEmpty);
+      await expectLater(
+        generateAcousticFingerprint(path: '${tempDir.path}/missing.wav'),
+        throwsA(isA<String>()),
+      );
     });
   });
 }
