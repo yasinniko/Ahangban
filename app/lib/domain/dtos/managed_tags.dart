@@ -54,6 +54,20 @@ class ManagedTags {
     'genre': genre,
   });
 
+  /// Keep sidecar snapshots small enough for durable job and journal payloads.
+  static const maxSidecarBytes = 256 * 1024;
+
+  static List<int> decodeSidecar(String data) {
+    if (data.length > ((maxSidecarBytes + 2) ~/ 3) * 4) {
+      throw const FormatException('Tag sidecar exceeds snapshot limit');
+    }
+    final bytes = base64Decode(data);
+    if (bytes.length > maxSidecarBytes) {
+      throw const FormatException('Tag sidecar exceeds snapshot limit');
+    }
+    return bytes;
+  }
+
   static bool isCurrentSnapshot(String json) {
     try {
       final value = jsonDecode(json);
@@ -103,7 +117,7 @@ class ManagedTags {
       final sidecarData = value['_sidecar'] == null
           ? null
           : readString('_sidecar');
-      if (sidecarData != null) base64Decode(sidecarData);
+      if (sidecarData != null) decodeSidecar(sidecarData);
       return ManagedTags(
         isSidecar: value.containsKey('_sidecar'),
         sidecarData: sidecarData,

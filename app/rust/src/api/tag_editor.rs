@@ -45,7 +45,16 @@ fn read_tags_inner(path: &str) -> Result<AudioTags, String> {
 
     let sidecar = sidecar_path(path_obj);
     if sidecar.exists() {
-        let data = fs::read_to_string(&sidecar).map_err(|e| e.to_string())?;
+        const MAX_SIDECAR_BYTES: u64 = 256 * 1024;
+        let mut data = String::new();
+        fs::File::open(&sidecar)
+            .map_err(|e| e.to_string())?
+            .take(MAX_SIDECAR_BYTES + 1)
+            .read_to_string(&mut data)
+            .map_err(|e| e.to_string())?;
+        if data.len() as u64 > MAX_SIDECAR_BYTES {
+            return Err("tag sidecar exceeds size limit".into());
+        }
         let tags: AudioTags = serde_json::from_str(&data).map_err(|e| e.to_string())?;
         return Ok(tags);
     }

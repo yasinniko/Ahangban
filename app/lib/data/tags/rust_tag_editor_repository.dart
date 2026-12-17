@@ -1,6 +1,7 @@
 // ignore_for_file: prefer_initializing_formals
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
@@ -52,9 +53,20 @@ class RustTagEditorRepository
       final isSidecar = p.extension(filePath).toLowerCase() != '.mp3';
       final sidecar = File('$filePath.musesync.tags.json');
       if (isSidecar) await _checkSidecarType(sidecar);
-      final sidecarData = isSidecar && await sidecar.exists()
-          ? base64Encode(await sidecar.readAsBytes())
-          : null;
+      String? sidecarData;
+      if (isSidecar && await sidecar.exists()) {
+        final bytes = BytesBuilder(copy: false);
+        await for (final chunk in sidecar.openRead(
+          0,
+          ManagedTags.maxSidecarBytes + 1,
+        )) {
+          bytes.add(chunk);
+          if (bytes.length > ManagedTags.maxSidecarBytes) {
+            throw const ValidationFailure('Tag sidecar exceeds snapshot limit');
+          }
+        }
+        sidecarData = base64Encode(bytes.takeBytes());
+      }
       final tags = await _readTags(path: filePath);
       return ManagedTags(
         isSidecar: isSidecar,
@@ -85,12 +97,16 @@ class RustTagEditorRepository
         final sidecar = File('$filePath.musesync.tags.json');
         await _checkSidecarType(sidecar);
         final data = tags.sidecarData;
-        if (data == null) {
+        final bytes = data == null ? null : ManagedTags.decodeSidecar(data);
+        // The type and content checks cannot pin the file against concurrent
+        // changes between inspection and deletion or replacement.
+        if (bytes == null) {
           if (await sidecar.exists()) await sidecar.delete();
         } else {
           final staged = File('${sidecar.path}.${_uuid.v4()}.tmp');
+          await staged.create(exclusive: true);
           try {
-            await staged.writeAsBytes(base64Decode(data), flush: true);
+            await staged.writeAsBytes(bytes, flush: true);
             await staged.rename(sidecar.path);
           } finally {
             if (await staged.exists()) await staged.delete();

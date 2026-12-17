@@ -64,6 +64,16 @@ class ApplyOrganizationUseCase {
           }
         }
 
+        if (change.tagChanges != null &&
+            change.willRenameOrMove &&
+            !change.currentPath.toLowerCase().endsWith('.mp3')) {
+          return const Left(
+            ValidationFailure(
+              'Moving files with sidecar tag edits is currently unsupported',
+            ),
+          );
+        }
+
         final beforeRead =
             await (change.tagChanges == null
                     ? _tagEditor
