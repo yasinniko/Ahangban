@@ -14,20 +14,26 @@ jobs:
       matrix:
         os: [ubuntu-24.04, windows-2022]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Linux desktop prerequisites
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsqlite3-dev
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsqlite3-dev xvfb
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: '3.44.6'
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.97.1'
       - name: Toolchain evidence
         run: |
           flutter --version
           rustc --version
           cargo --version
+      - name: Build native integration library
+        working-directory: app/rust
+        run: cargo build --locked
       - name: Native Rust tests
         working-directory: app/rust
         run: cargo test --locked
@@ -36,15 +42,57 @@ jobs:
         run: flutter pub get --enforce-lockfile
       - name: Static analysis
         working-directory: app
-        run: flutter analyze
-      - name: Flutter tests
+        run: flutter analyze --no-pub
+      - name: Flutter tests including native integration
         working-directory: app
-        run: flutter test
-      - name: Linux release build
+        run: flutter test --no-pub
+      - name: Linux release package
         if: runner.os == 'Linux'
-        working-directory: app
-        run: flutter build linux --release
-      - name: Windows release build
+        run: SKIP_ICONS=1 bash scripts/build_linux.sh
+      - name: Linux package installation and launch smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./dist/linux/*.deb
+          export XDG_DATA_HOME="$(mktemp -d)"
+          export TMPDIR="$XDG_DATA_HOME"
+          status=0
+          xvfb-run -a timeout 12s ahangban || status=$?
+          test "$status" = 124
+          sha256sum dist/linux/*.deb > dist/linux/SHA256SUMS
+      - name: Windows release packages
         if: runner.os == 'Windows'
-        working-directory: app
-        run: flutter build windows --release
+        shell: pwsh
+        run: |
+          ./scripts/build_windows.ps1 -SkipIcons -SkipPubGet
+          Compress-Archive -LiteralPath dist/windows/Ahangban -DestinationPath dist/windows/Ahangban-Portable.zip
+          choco install innosetup --version=6.4.3 --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" scripts/packaging/windows/Ahangban.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
+      - name: Windows installation and launch smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $target = Join-Path $env:RUNNER_TEMP 'Ahangban-smoke'
+          $installer = Start-Process -WindowStyle Hidden -FilePath dist/windows/Ahangban-Setup.exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"") -Wait -PassThru
+          if ($installer.ExitCode -ne 0) { throw "Installer exited with code $($installer.ExitCode)" }
+          $program = Start-Process -WindowStyle Hidden -FilePath (Join-Path $target 'ahangban.exe') -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            if ($program.HasExited) { throw "Application exited with code $($program.ExitCode)" }
+          } finally {
+            if (!$program.HasExited) { Stop-Process -Id $program.Id }
+          }
+          Get-ChildItem dist/windows -File | Get-FileHash -Algorithm SHA256 | ForEach-Object {
+            "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)"
+          } | Set-Content dist/windows/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ahangban-preview-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            dist/linux/*.deb
+            dist/linux/SHA256SUMS
+            dist/windows/Ahangban-Setup.exe
+            dist/windows/Ahangban-Portable.zip
+            dist/windows/SHA256SUMS

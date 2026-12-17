@@ -39,6 +39,7 @@ Assert-Command flutter
 Assert-Command cargo
 Assert-Command rustc
 
+$previousNative = $env:AHANGBAN_PREBUILT_NATIVE
 Push-Location $AppDir
 try {
   if (-not $SkipPubGet) {
@@ -70,6 +71,11 @@ try {
   New-Item -ItemType Directory -Force -Path $DistDir, $SymbolsDir | Out-Null
 
   Write-Host '==> Flutter Windows release (obfuscated)' -ForegroundColor Cyan
+  $native = Join-Path $RustDir 'target/release/musesync_audio.dll'
+  if (!(Test-Path -LiteralPath $native -PathType Leaf)) {
+    throw "Native release library missing: $native"
+  }
+  $env:AHANGBAN_PREBUILT_NATIVE = $native
   flutter build windows `
     --release `
     --obfuscate `
@@ -98,5 +104,6 @@ try {
   Write-Host "  Symbols: $SymbolsDir"
   Write-Host "  Run    : $(Join-Path $stage 'ahangban.exe')"
 } finally {
+  $env:AHANGBAN_PREBUILT_NATIVE = $previousNative
   Pop-Location
 }

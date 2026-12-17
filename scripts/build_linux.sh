@@ -65,7 +65,12 @@ fi
 mkdir -p "${DIST_DIR}" "${SYMBOLS_DIR}"
 
 echo "==> Flutter Linux release (obfuscated)"
-flutter build linux \
+NATIVE_LIBRARY="${RUST_DIR}/target/release/libmusesync_audio.so"
+if [[ ! -f "${NATIVE_LIBRARY}" ]]; then
+  echo "Native release library missing: ${NATIVE_LIBRARY}" >&2
+  exit 1
+fi
+AHANGBAN_PREBUILT_NATIVE="${NATIVE_LIBRARY}" flutter build linux \
   --release \
   --obfuscate \
   --split-debug-info="${SYMBOLS_DIR}" \

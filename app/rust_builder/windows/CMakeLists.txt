@@ -8,8 +8,15 @@ cmake_minimum_required(VERSION 3.14)
 set(PROJECT_NAME "musesync_audio")
 project(${PROJECT_NAME} LANGUAGES CXX)
 
-include("../cargokit/cmake/cargokit.cmake")
-apply_cargokit(${PROJECT_NAME} ../../../../../../rust musesync_audio "")
+if(DEFINED ENV{AHANGBAN_PREBUILT_NATIVE})
+  set(musesync_audio_cargokit_lib "$ENV{AHANGBAN_PREBUILT_NATIVE}")
+  if(NOT EXISTS "${musesync_audio_cargokit_lib}")
+    message(FATAL_ERROR "Ahangban native library not found: ${musesync_audio_cargokit_lib}")
+  endif()
+else()
+  include("../cargokit/cmake/cargokit.cmake")
+  apply_cargokit(${PROJECT_NAME} ../../../../../../rust musesync_audio "")
+endif()
 
 # List of absolute paths to libraries that should be bundled with the plugin.
 # This list could contain prebuilt libraries, or libraries created by an
