@@ -364,18 +364,21 @@ class AppDatabase extends _$AppDatabase {
 /// Strict requirement: Drift (SQLite) must run in a Background Isolate.
 LazyDatabase _openConnection() {
   return LazyDatabase(() async {
-    final file = File(AppDatabase.databaseFilePath);
-
-    await DatabaseRestore.applyPending(
-      file.path,
-      AppDatabase.currentSchemaVersion,
+    // Acquire the lease before resolving databaseFilePath: that getter may
+    // migrate a legacy file, and startup restore must not race an open app.
+    final canonicalPath = p.join(
+      AppDatabase.databaseDirectoryPath,
+      'ahangban_database.sqlite',
     );
-
-    // Hosts SQLite work on a dedicated background isolate.
-    // Keep an OS-level lease for the complete Drift connection lifetime.
-    // Startup locking alone cannot protect an already-open second instance.
-    final lease = _DatabaseLease.acquire('${file.path}.instance.lock');
+    final lease = _DatabaseLease.acquire('$canonicalPath.instance.lock');
     try {
+      final file = File(AppDatabase.databaseFilePath);
+      await DatabaseRestore.applyPending(
+        file.path,
+        AppDatabase.currentSchemaVersion,
+      );
+
+      // Hosts SQLite work on a dedicated background isolate.
       return NativeDatabase.createInBackground(file).interceptWith(lease);
     } catch (_) {
       lease.release();
@@ -394,8 +397,13 @@ class _DatabaseLease extends QueryInterceptor {
     final file = File(path);
     file.parent.createSync(recursive: true);
     final handle = file.openSync(mode: FileMode.append);
-    handle.lockSync(FileLock.exclusive);
-    return _DatabaseLease(handle);
+    try {
+      handle.lockSync(FileLock.exclusive);
+      return _DatabaseLease(handle);
+    } catch (_) {
+      handle.closeSync();
+      rethrow;
+    }
   }
 
   void release() {

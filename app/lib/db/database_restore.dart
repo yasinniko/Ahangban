@@ -7,6 +7,8 @@ import 'package:sqlite3/sqlite3.dart';
 /// A published pending directory is the restore journal. It lives beside the
 /// live database so both rename steps stay on the same filesystem.
 class DatabaseRestore {
+  static const firstInstallMarker = 'ahangban-first-install-v1';
+
   static Future<void> stage(
     String source,
     String live,
@@ -62,8 +64,7 @@ class DatabaseRestore {
             // First-install restore: there is no prior library to retain.
             // Publish a durable marker before promotion so replay can
             // distinguish this crash window from a damaged journal.
-            firstInstall.writeAsStringSync('ahangban-first-install-v1');
-            firstInstall.openSync(mode: FileMode.append).closeSync();
+            firstInstall.writeAsStringSync(firstInstallMarker, flush: true);
             ready.renameSync(live);
             pending.renameSync(
               '$live.restore-saved-${DateTime.now().microsecondsSinceEpoch}',
@@ -96,6 +97,7 @@ class DatabaseRestore {
       // previous.sqlite in that case; publish the completed journal now.
       if (!ready.existsSync() &&
           firstInstall.existsSync() &&
+          firstInstall.readAsStringSync() == firstInstallMarker &&
           current.existsSync() &&
           !previous.existsSync()) {
         pending.renameSync(
