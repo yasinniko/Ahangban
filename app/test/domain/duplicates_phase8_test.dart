@@ -7,6 +7,7 @@ import 'package:app/domain/services/duplicate_detection_engine.dart';
 import 'package:app/domain/services/duplicate_quality_resolver.dart';
 import 'package:app/application/route_unknown_songs_use_case.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 
 AnalyzedTrack _track({
   required String id,
@@ -139,16 +140,16 @@ void main() {
     test('routes untagged tracks to Unknown/ preserving filename', () {
       final useCase = RouteUnknownSongsUseCase();
       final result = useCase(
-        libraryRoot: r'H:\Music',
+        libraryRoot: 'Music',
         songs: [
-          const Song(
+          Song(
             id: 'u1',
-            filePath: r'H:\Music\inbox\track01.mp3',
+            filePath: p.join('Music', 'inbox', 'track01.mp3'),
             title: 'track01',
           ),
-          const Song(
+          Song(
             id: 'k1',
-            filePath: r'H:\Music\known.mp3',
+            filePath: p.join('Music', 'known.mp3'),
             title: 'Known',
             artistName: 'Someone',
           ),

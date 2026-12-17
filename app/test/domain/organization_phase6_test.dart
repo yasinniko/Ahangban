@@ -179,14 +179,14 @@ void main() {
     test('rename-only template stays in same directory', () {
       final useCase = PreviewOrganizationUseCase();
       final result = useCase(
-        songs: [_song()],
+        songs: [_song(path: p.join('lib', 'raw', 'track.mp3'))],
         libraryRoot: r'H:\Music',
         renameOnlyTemplate: '%artist% - %title%',
       );
       final preview = result.getOrElse((_) => const PreviewResult(changes: []));
       expect(
         preview.changes.first.proposedPath,
-        equals(p.join(r'C:\lib\raw', 'Artist A - Hello.mp3')),
+        equals(p.join('lib', 'raw', 'Artist A - Hello.mp3')),
       );
     });
   });

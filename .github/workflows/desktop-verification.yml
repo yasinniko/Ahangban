@@ -65,7 +65,7 @@ jobs:
         run: |
           ./scripts/build_windows.ps1 -SkipIcons -SkipPubGet
           Compress-Archive -LiteralPath dist/windows/Ahangban -DestinationPath dist/windows/Ahangban-Portable.zip
-          choco install innosetup --version=6.4.3 --yes --no-progress
+          choco install innosetup --version=6.7.1 --yes --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
           & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" scripts/packaging/windows/Ahangban.iss
           if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
@@ -76,10 +76,16 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP 'Ahangban-smoke'
           $installer = Start-Process -WindowStyle Hidden -FilePath dist/windows/Ahangban-Setup.exe -ArgumentList @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/DIR=`"$target`"") -Wait -PassThru
           if ($installer.ExitCode -ne 0) { throw "Installer exited with code $($installer.ExitCode)" }
+          $profile = Join-Path $env:RUNNER_TEMP 'ahangban-smoke-profile'
+          New-Item -ItemType Directory -Force $profile | Out-Null
+          $env:APPDATA = $profile
+          $env:TEMP = $profile
+          $env:TMP = $profile
           $program = Start-Process -WindowStyle Hidden -FilePath (Join-Path $target 'ahangban.exe') -PassThru
           try {
             Start-Sleep -Seconds 10
             if ($program.HasExited) { throw "Application exited with code $($program.ExitCode)" }
+            if (!(Test-Path -LiteralPath (Join-Path $profile 'Ahangban/ahangban_database.sqlite'))) { throw 'Application did not initialize the isolated database' }
           } finally {
             if (!$program.HasExited) { Stop-Process -Id $program.Id }
           }
