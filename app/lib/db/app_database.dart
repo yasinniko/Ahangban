@@ -372,6 +372,48 @@ LazyDatabase _openConnection() {
     );
 
     // Hosts SQLite work on a dedicated background isolate.
-    return NativeDatabase.createInBackground(file);
+    // Keep an OS-level lease for the complete Drift connection lifetime.
+    // Startup locking alone cannot protect an already-open second instance.
+    final lease = _DatabaseLease.acquire('${file.path}.instance.lock');
+    try {
+      return NativeDatabase.createInBackground(file).interceptWith(lease);
+    } catch (_) {
+      lease.release();
+      rethrow;
+    }
   });
+}
+
+class _DatabaseLease extends QueryInterceptor {
+  _DatabaseLease(this._file);
+
+  final RandomAccessFile _file;
+  bool _released = false;
+
+  static _DatabaseLease acquire(String path) {
+    final file = File(path);
+    file.parent.createSync(recursive: true);
+    final handle = file.openSync(mode: FileMode.append);
+    handle.lockSync(FileLock.exclusive);
+    return _DatabaseLease(handle);
+  }
+
+  void release() {
+    if (_released) return;
+    _released = true;
+    try {
+      _file.unlockSync();
+    } finally {
+      _file.closeSync();
+    }
+  }
+
+  @override
+  Future<void> close(QueryExecutor inner) async {
+    try {
+      await inner.close();
+    } finally {
+      release();
+    }
+  }
 }

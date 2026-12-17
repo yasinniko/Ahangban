@@ -52,6 +52,7 @@ class DatabaseRestore {
       if (!pending.existsSync()) return;
       final ready = File(p.join(pending.path, 'ready.sqlite'));
       final previous = File(p.join(pending.path, 'previous.sqlite'));
+      final firstInstall = File(p.join(pending.path, 'first-install.marker'));
       final current = File(live);
 
       if (ready.existsSync()) {
@@ -59,8 +60,10 @@ class DatabaseRestore {
         if (!previous.existsSync()) {
           if (!current.existsSync()) {
             // First-install restore: there is no prior library to retain.
-            // Publishing ready directly still leaves the journal directory
-            // available until the final rename below.
+            // Publish a durable marker before promotion so replay can
+            // distinguish this crash window from a damaged journal.
+            firstInstall.writeAsStringSync('ahangban-first-install-v1');
+            firstInstall.openSync(mode: FileMode.append).closeSync();
             ready.renameSync(live);
             pending.renameSync(
               '$live.restore-saved-${DateTime.now().microsecondsSinceEpoch}',
@@ -91,7 +94,10 @@ class DatabaseRestore {
       // If promotion completed but the final journal rename did not, this
       // is the replay of a first-install restore. There is intentionally no
       // previous.sqlite in that case; publish the completed journal now.
-      if (!ready.existsSync() && current.existsSync() && !previous.existsSync()) {
+      if (!ready.existsSync() &&
+          firstInstall.existsSync() &&
+          current.existsSync() &&
+          !previous.existsSync()) {
         pending.renameSync(
           '$live.restore-saved-${DateTime.now().microsecondsSinceEpoch}',
         );

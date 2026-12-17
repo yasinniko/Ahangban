@@ -66,34 +66,57 @@ void main() {
     expect(readValue(p.join(saved.path, 'previous.sqlite')), 'original');
   });
 
-  test('promotes a staged backup on first install without a live database', () async {
-    await File(live).delete();
+  test(
+    'promotes a staged backup on first install without a live database',
+    () async {
+      await File(live).delete();
 
-    await DatabaseRestore.stage(backup, live, 7);
-    await DatabaseRestore.applyPending(live, 7);
+      await DatabaseRestore.stage(backup, live, 7);
+      await DatabaseRestore.applyPending(live, 7);
 
-    expect(readValue(live), 'پشتیبان');
-    expect(
-      directory
-          .listSync()
-          .whereType<Directory>()
-          .where((entry) => entry.path.contains('restore-saved-')),
-      isNotEmpty,
-    );
-  });
+      expect(readValue(live), 'پشتیبان');
+      expect(
+        directory.listSync().whereType<Directory>().where(
+          (entry) => entry.path.contains('restore-saved-'),
+        ),
+        isNotEmpty,
+      );
+    },
+  );
 
-  test('replays a first-install promotion interrupted before journal cleanup', () async {
-    await File(live).delete();
-    await DatabaseRestore.stage(backup, live, 7);
+  test(
+    'replays a first-install promotion interrupted before journal cleanup',
+    () async {
+      await File(live).delete();
+      await DatabaseRestore.stage(backup, live, 7);
 
-    // Simulate the crash window after ready.sqlite was promoted.
-    final pending = Directory('$live.restore-pending');
-    await File(p.join(pending.path, 'ready.sqlite')).rename(live);
-    await DatabaseRestore.applyPending(live, 7);
+      // Simulate the crash window after ready.sqlite was promoted.
+      final pending = Directory('$live.restore-pending');
+      await File(
+        p.join(pending.path, 'first-install.marker'),
+      ).writeAsString('ahangban-first-install-v1');
+      await File(p.join(pending.path, 'ready.sqlite')).rename(live);
+      await DatabaseRestore.applyPending(live, 7);
 
-    expect(readValue(live), 'پشتیبان');
-    expect(Directory('$live.restore-pending').existsSync(), isFalse);
-  });
+      expect(readValue(live), 'پشتیبان');
+      expect(Directory('$live.restore-pending').existsSync(), isFalse);
+    },
+  );
+
+  test(
+    'rejects a pending folder that mimics first-install completion',
+    () async {
+      await File(live).delete();
+      final pending = Directory('$live.restore-pending')..createSync();
+      await File(p.join(pending.path, 'not-a-ready-file')).writeAsString('bad');
+
+      await expectLater(
+        DatabaseRestore.applyPending(live, 7),
+        throwsStateError,
+      );
+      expect(pending.existsSync(), isTrue);
+    },
+  );
 }
 
 void createDatabase(String path, String value) {
