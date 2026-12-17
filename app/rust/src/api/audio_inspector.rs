@@ -34,7 +34,33 @@ pub struct AudioInspectionResult {
 /// Never panics. Broken headers / truncated streams set `is_corrupted = true`.
 pub fn inspect_audio_file(path: String) -> AudioInspectionResult {
     match inspect_inner(&path) {
-        Ok(result) => result,
+        Ok(mut result) => {
+            // Decode recognized streams to measure duration from actual frames.
+            // Unsupported codecs remain distinguishable from damaged streams.
+            if !result.is_corrupted && matches!(result.format.as_str(), "wav" | "mp3" | "flac") {
+                match super::audio_parser::audio_decode::decode_file(Path::new(&path), |_, _, _| {
+                    Ok(())
+                }) {
+                    Ok(info) => {
+                        result.duration_ms = Some((info.duration_secs() * 1000.0).round() as i64);
+                        result.sample_rate_hz = Some(info.sample_rate as i32);
+                        result.channels = Some(info.channels as i32);
+                    }
+                    Err(message) => {
+                        result.duration_ms = None;
+                        if message.starts_with("audio decode failed:")
+                            || message.starts_with("packet read failed:")
+                            || message == "no decoded audio frames"
+                        {
+                            result.is_corrupted = true;
+                            result.corruption_reasons = "audio_decode_failed".into();
+                        }
+                        result.error_message = Some(message);
+                    }
+                }
+            }
+            result
+        }
         Err(message) => AudioInspectionResult {
             path: path.clone(),
             is_readable: false,
@@ -116,24 +142,25 @@ fn inspect_inner(path: &str) -> Result<AudioInspectionResult, String> {
         return inspect_flac(path, file_size, &header_buf);
     }
 
-    // Unknown container: hash whole file (tags may affect hash) and flag soft risk.
-    let hash = hash_bytes_streaming(path_obj)?;
+    // Unknown containers cannot be safely stripped of metadata.
     Ok(AudioInspectionResult {
         path: path.to_string(),
         is_readable: true,
         is_corrupted: false,
         corruption_reasons: String::new(),
-        format: if ext.is_empty() { "unknown".into() } else { ext },
+        format: if ext.is_empty() {
+            "unknown".into()
+        } else {
+            ext
+        },
         duration_ms: None,
         bitrate_kbps: None,
         sample_rate_hz: None,
         channels: None,
         is_lossless: false,
-        audio_payload_sha256: Some(hash),
+        audio_payload_sha256: None,
         file_size_bytes: file_size,
-        error_message: Some(
-            "unknown_format: hashed entire file (tags not stripped)".into(),
-        ),
+        error_message: Some("unknown_format: audio payload boundaries unavailable".into()),
     })
 }
 
@@ -198,7 +225,11 @@ fn inspect_wav(
         reasons.push("truncated_wav_audio");
     }
 
-    let hash = hash_file_range(path_obj, data_offset as u64, data_size)?;
+    let hash = if reasons.is_empty() {
+        Some(hash_file_range(path_obj, data_offset as u64, data_size)?)
+    } else {
+        None
+    };
     let bytes_per_sec = (sample_rate.max(1) as i64)
         * (channels.max(1) as i64)
         * ((bits_per_sample.max(1) / 8) as i64);
@@ -225,7 +256,7 @@ fn inspect_wav(
         sample_rate_hz: Some(sample_rate),
         channels: Some(channels),
         is_lossless: true,
-        audio_payload_sha256: Some(hash),
+        audio_payload_sha256: hash,
         file_size_bytes: file_size,
         error_message: None,
     })
@@ -292,15 +323,9 @@ fn inspect_mp3(
 
     let hash = hash_file_range(path_obj, audio_start, payload_len)?;
 
-    // Rough CBR estimate: assume ~128kbps if we cannot parse bitrate index.
-    let bitrate_kbps = estimate_mp3_bitrate(&probe).or(Some(128));
-    let duration_ms = bitrate_kbps.map(|br| {
-        if br <= 0 {
-            0
-        } else {
-            ((payload_len * 8) / (br as u64)) as i64
-        }
-    });
+    // A frame bitrate is not a reliable duration estimate for VBR audio.
+    let bitrate_kbps = estimate_mp3_bitrate(&probe);
+    let duration_ms = None;
 
     let is_corrupted = !reasons.is_empty();
     Ok(AudioInspectionResult {
@@ -320,11 +345,7 @@ fn inspect_mp3(
     })
 }
 
-fn inspect_flac(
-    path: &str,
-    file_size: u64,
-    bytes: &[u8],
-) -> Result<AudioInspectionResult, String> {
+fn inspect_flac(path: &str, file_size: u64, bytes: &[u8]) -> Result<AudioInspectionResult, String> {
     let mut reasons: Vec<&str> = Vec::new();
     if !bytes.starts_with(b"fLaC") {
         reasons.push("broken_flac_header");
@@ -399,8 +420,7 @@ fn is_riff_wave(bytes: &[u8]) -> bool {
 }
 
 fn is_id3_or_mpeg(bytes: &[u8]) -> bool {
-    (bytes.len() >= 3 && &bytes[0..3] == b"ID3")
-        || (bytes.len() >= 2 && is_mpeg_frame_sync(bytes))
+    (bytes.len() >= 3 && &bytes[0..3] == b"ID3") || (bytes.len() >= 2 && is_mpeg_frame_sync(bytes))
 }
 
 fn is_mpeg_frame_sync(bytes: &[u8]) -> bool {
@@ -444,7 +464,10 @@ fn find_wav_data_chunk(bytes: &[u8]) -> Option<usize> {
         if id == b"data" {
             return Some(offset + 8);
         }
-        offset += 8 + size;
+        offset = offset
+            .checked_add(8)?
+            .checked_add(size)?
+            .checked_add(size % 2)?;
         if offset > bytes.len() {
             break;
         }
@@ -502,11 +525,9 @@ fn hash_file_range(path: &Path, start: u64, length: u64) -> Result<String, Strin
     let mut buf = [0u8; 64 * 1024];
     while remaining > 0 {
         let to_read = (remaining as usize).min(buf.len());
-        let n = file
-            .read(&mut buf[..to_read])
-            .map_err(|e| e.to_string())?;
+        let n = file.read(&mut buf[..to_read]).map_err(|e| e.to_string())?;
         if n == 0 {
-            break;
+            return Err("audio payload truncated during hashing".into());
         }
         hasher.update(&buf[..n]);
         remaining = remaining.saturating_sub(n as u64);
@@ -514,15 +535,11 @@ fn hash_file_range(path: &Path, start: u64, length: u64) -> Result<String, Strin
     Ok(hex::encode(hasher.finalize()))
 }
 
-fn hash_bytes_streaming(path: &Path) -> Result<String, String> {
-    let meta = std::fs::metadata(path).map_err(|e| e.to_string())?;
-    hash_file_range(path, 0, meta.len())
-}
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::env::temp_dir;
-    use std::fs::{File, remove_file};
+    use std::fs::{remove_file, File};
     use std::io::Write;
 
     fn create_temp_file(name: &str, content: &[u8]) -> std::path::PathBuf {
@@ -603,26 +620,35 @@ mod tests {
 
     #[test]
     fn test_corrupted_huge_id3_size() {
-        let data = vec![0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x7F, 0x7F, 0x7F, 0x7F, 0xFF, 0xFB, 0x90, 0x44];
+        let data = vec![
+            0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x7F, 0x7F, 0x7F, 0x7F, 0xFF, 0xFB, 0x90, 0x44,
+        ];
         let path = create_temp_file("corrupted_huge_id3.mp3", &data);
         let res = inspect_audio_file(path.to_str().unwrap().to_string());
 
         assert_eq!(res.is_corrupted, true);
         assert_eq!(res.format, "mp3");
-        assert!(res.corruption_reasons.contains("no_audio_payload_after_tags"));
+        assert!(res
+            .corruption_reasons
+            .contains("no_audio_payload_after_tags"));
 
         remove_file(path).unwrap();
     }
 
     #[test]
     fn test_corrupted_bad_id3_frame_len() {
-        let data = vec![0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x54, 0x49, 0x54, 0x32, 0xFF, 0xFF, 0xFF, 0xFF];
+        let data = vec![
+            0x49, 0x44, 0x33, 0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x54, 0x49, 0x54, 0x32,
+            0xFF, 0xFF, 0xFF, 0xFF,
+        ];
         let path = create_temp_file("corrupted_bad_frame.mp3", &data);
         let res = inspect_audio_file(path.to_str().unwrap().to_string());
 
         assert_eq!(res.is_corrupted, true);
         assert_eq!(res.format, "mp3");
-        assert!(res.corruption_reasons.contains("no_audio_payload_after_tags"));
+        assert!(res
+            .corruption_reasons
+            .contains("no_audio_payload_after_tags"));
 
         remove_file(path).unwrap();
     }
@@ -664,7 +690,9 @@ mod tests {
 
     #[test]
     fn test_corrupted_truncated_m4a() {
-        let data = vec![0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20];
+        let data = vec![
+            0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4D, 0x34, 0x41, 0x20,
+        ];
         let path = create_temp_file("corrupted_trunc.m4a", &data);
         let res = inspect_audio_file(path.to_str().unwrap().to_string());
 
@@ -676,10 +704,10 @@ mod tests {
     #[test]
     fn test_corrupted_huge_wav_chunk() {
         let data = vec![
-            0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45,
-            0x66, 0x6D, 0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00,
-            0x44, 0xAC, 0x00, 0x00, 0x88, 0x58, 0x01, 0x00, 0x02, 0x00, 0x10, 0x00,
-            0x64, 0x61, 0x74, 0x61, 0xFF, 0xFF, 0xFF, 0x7F, 0x00, 0x00
+            0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45, 0x66, 0x6D,
+            0x74, 0x20, 0x10, 0x00, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x44, 0xAC, 0x00, 0x00,
+            0x88, 0x58, 0x01, 0x00, 0x02, 0x00, 0x10, 0x00, 0x64, 0x61, 0x74, 0x61, 0xFF, 0xFF,
+            0xFF, 0x7F, 0x00, 0x00,
         ];
         let path = create_temp_file("corrupted_huge_chunk.wav", &data);
         let res = inspect_audio_file(path.to_str().unwrap().to_string());
