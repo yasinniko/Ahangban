@@ -4,11 +4,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 
 part 'undo_payload.freezed.dart';
 
-enum UndoOperation {
-  tagWrite,
-  rename,
-  move,
-}
+enum UndoOperation { tagWrite, rename, move }
 
 /// Serializable undo snapshot stored in a Drift job payload.
 @freezed
@@ -20,19 +16,20 @@ abstract class UndoPayload with _$UndoPayload {
     required String songId,
     required String beforePath,
     required String afterPath,
+
     /// JSON map of previous tag fields (title/artist/...).
     @Default('{}') String beforeTagsJson,
     @Default('{}') String afterTagsJson,
   }) = _UndoPayload;
 
   Map<String, String> toJobPayload() => {
-        'operation': operation.name,
-        'songId': songId,
-        'beforePath': beforePath,
-        'afterPath': afterPath,
-        'beforeTagsJson': beforeTagsJson,
-        'afterTagsJson': afterTagsJson,
-      };
+    'operation': operation.name,
+    'songId': songId,
+    'beforePath': beforePath,
+    'afterPath': afterPath,
+    'beforeTagsJson': beforeTagsJson,
+    'afterTagsJson': afterTagsJson,
+  };
 
   static UndoPayload? tryFromJobPayload(Map<String, String> payload) {
     final operationName = payload['operation'];
@@ -45,7 +42,9 @@ abstract class UndoPayload with _$UndoPayload {
         afterPath == null) {
       return null;
     }
-    final operation = UndoOperation.values.where((o) => o.name == operationName);
+    final operation = UndoOperation.values.where(
+      (o) => o.name == operationName,
+    );
     if (operation.isEmpty) {
       return null;
     }
@@ -59,7 +58,5 @@ abstract class UndoPayload with _$UndoPayload {
     );
   }
 
-  static String tagsToJson(Map<String, String?> tags) => jsonEncode(
-        tags.map((k, v) => MapEntry(k, v ?? '')),
-      );
+  static String tagsToJson(Map<String, String?> tags) => jsonEncode(tags);
 }

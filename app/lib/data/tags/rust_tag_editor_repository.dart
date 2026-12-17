@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
+import 'package:app/domain/dtos/managed_tags.dart';
 import 'package:app/domain/dtos/tag_write_request.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_tag_editor_repository.dart';
@@ -22,7 +23,8 @@ typedef MoveFileFn =
     });
 
 @LazySingleton(as: ITagEditorRepository)
-class RustTagEditorRepository implements ITagEditorRepository {
+class RustTagEditorRepository
+    implements ITagEditorRepository, ManagedTagRepository {
   RustTagEditorRepository(this._logger)
     : _readTags = readAudioTags,
       _writeTags = writeAudioTagsAtomic,
@@ -42,6 +44,51 @@ class RustTagEditorRepository implements ITagEditorRepository {
   final WriteTagsFn _writeTags;
   final MoveFileFn _moveFile;
   final Uuid _uuid = const Uuid();
+
+  @override
+  AppTask<ManagedTags> readManagedTags(String filePath) {
+    return TaskEither.tryCatch(() async {
+      if (p.extension(filePath).toLowerCase() != '.mp3') {
+        throw const UnimplementedFailure(
+          'Exact managed tag snapshots currently require MP3 files',
+        );
+      }
+      final tags = await _readTags(path: filePath);
+      return ManagedTags(
+        title: tags.title,
+        artistName: tags.artist,
+        albumTitle: tags.album,
+        year: tags.year,
+        trackNumber: tags.track,
+        genre: tags.genre,
+      );
+    }, _mapIoError);
+  }
+
+  @override
+  AppTask<Song> restoreManagedTags({
+    required String songId,
+    required String filePath,
+    required ManagedTags tags,
+  }) {
+    return TaskEither.tryCatch(() async {
+      if (p.extension(filePath).toLowerCase() != '.mp3') {
+        throw const UnimplementedFailure(
+          'Exact managed tag restoration currently requires MP3 files',
+        );
+      }
+      final raw = AudioTags(
+        title: tags.title,
+        artist: tags.artistName,
+        album: tags.albumTitle,
+        year: tags.year,
+        track: tags.trackNumber,
+        genre: tags.genre,
+      );
+      final writtenPath = await _writeTags(path: filePath, tags: raw);
+      return _toSong(filePath: writtenPath, tags: raw, songId: songId);
+    }, _mapIoError);
+  }
 
   @override
   AppTask<Song> readTags(String filePath) {

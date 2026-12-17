@@ -229,23 +229,29 @@ fn read_id3(path: &Path) -> Result<AudioTags, String> {
 
 fn write_id3(path: &Path, tags: &AudioTags) -> Result<(), String> {
     let mut tag = load_id3(path)?;
-    if let Some(title) = &tags.title {
-        tag.set_title(title);
+    match &tags.title {
+        Some(value) => { tag.set_title(value); }
+        None => { tag.remove_title(); }
     }
-    if let Some(artist) = &tags.artist {
-        tag.set_artist(artist);
+    match &tags.artist {
+        Some(value) => { tag.set_artist(value); }
+        None => { tag.remove_artist(); }
     }
-    if let Some(album) = &tags.album {
-        tag.set_album(album);
+    match &tags.album {
+        Some(value) => { tag.set_album(value); }
+        None => { tag.remove_album(); }
     }
-    if let Some(year) = tags.year {
-        tag.set_year(year);
+    match tags.year {
+        Some(value) => { tag.set_year(value); }
+        None => { tag.remove_year(); }
     }
-    if let Some(track) = tags.track {
-        tag.set_track(track);
+    match tags.track {
+        Some(value) => { tag.set_track(value); }
+        None => { tag.remove_track(); }
     }
-    if let Some(genre) = &tags.genre {
-        tag.set_genre(genre);
+    match &tags.genre {
+        Some(value) => { tag.set_genre(value); }
+        None => { tag.remove_genre(); }
     }
     tag
         .write_to_path(path, id3::Version::Id3v24)
@@ -336,4 +342,41 @@ mod tests {
         assert_eq!(actual.unwrap().title.as_deref(), Some("Updated title"));
         assert!(!sidecar_exists);
     }
+    #[test]
+    fn restoring_managed_fields_preserves_artwork_and_other_frames() {
+        let dir = fixture("restore");
+        let path = dir.join("track.mp3");
+        fs::write(&path, b"\xff\xfb\x90\x64").unwrap();
+        let mut tag = id3::Tag::new();
+        tag.set_title("Before");
+        tag.set_artist("Artist");
+        tag.add_frame(id3::frame::Comment { lang: "eng".into(), description: "description".into(), text: "Keep this comment".into() });
+        tag.add_frame(id3::frame::Picture {
+            mime_type: "image/png".into(),
+            picture_type: id3::frame::PictureType::CoverFront,
+            description: "cover".into(),
+            data: vec![1, 2, 3, 4],
+        });
+        tag.write_to_path(&path, id3::Version::Id3v24).unwrap();
+        let changed = AudioTags {
+            title: Some("After".into()),
+            genre: Some("Rock".into()),
+            ..AudioTags::default()
+        };
+        write_tags_atomic_inner(path.to_str().unwrap(), &changed).unwrap();
+        let restored = AudioTags {
+            title: Some("Before".into()),
+            artist: Some("Artist".into()),
+            ..AudioTags::default()
+        };
+        write_tags_atomic_inner(path.to_str().unwrap(), &restored).unwrap();
+        let actual = load_id3(&path).unwrap();
+        assert_eq!(actual.title(), Some("Before"));
+        assert_eq!(actual.artist(), Some("Artist"));
+        assert_eq!(actual.genre(), None);
+        assert!(actual.comments().any(|c| c.text == "Keep this comment"));
+        assert_eq!(actual.pictures().next().unwrap().data, vec![1, 2, 3, 4]);
+        fs::remove_dir_all(dir).unwrap();
+    }
+
 }

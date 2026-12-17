@@ -1,5 +1,6 @@
 import '../../core/errors/app_failure.dart';
 import '../dtos/tag_write_request.dart';
+import '../dtos/managed_tags.dart';
 import '../entities/song.dart';
 
 /// Abstract contract for reading/writing local media tags and moving files.
@@ -16,4 +17,25 @@ abstract class ITagEditorRepository {
     required String sourcePath,
     required String destinationPath,
   });
+}
+
+/// Optional capability for exact snapshots and restoration of managed fields.
+abstract class ManagedTagRepository {
+  AppTask<ManagedTags> readManagedTags(String filePath);
+
+  AppTask<Song> restoreManagedTags({
+    required String songId,
+    required String filePath,
+    required ManagedTags tags,
+  });
+}
+
+extension ManagedTagReading on ITagEditorRepository {
+  AppTask<ManagedTags> readTagSnapshot(String filePath) {
+    final repository = this;
+    if (repository is ManagedTagRepository) {
+      return (repository as ManagedTagRepository).readManagedTags(filePath);
+    }
+    return readTags(filePath).map(ManagedTags.fromSong);
+  }
 }

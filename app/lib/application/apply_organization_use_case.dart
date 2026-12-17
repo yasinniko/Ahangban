@@ -1,6 +1,7 @@
 import 'package:app/application/organization_destination_check.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/data/job_queue/file_operation_journal.dart';
+import 'package:app/domain/dtos/managed_tags.dart';
 import 'package:app/domain/dtos/preview_result.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
@@ -63,7 +64,13 @@ class ApplyOrganizationUseCase {
           }
         }
 
-        final beforeRead = await _tagEditor.readTags(change.currentPath).run();
+        final beforeRead =
+            await (change.tagChanges == null
+                    ? _tagEditor
+                          .readTags(change.currentPath)
+                          .map(ManagedTags.fromSong)
+                    : _tagEditor.readTagSnapshot(change.currentPath))
+                .run();
         final beforeFailure = beforeRead.fold<AppFailure?>(
           (f) => f,
           (_) => null,
@@ -90,7 +97,7 @@ class ApplyOrganizationUseCase {
             'songId': change.songId,
             'beforePath': change.currentPath,
             'afterPath': change.proposedPath,
-            'beforeTagsJson': UndoPayload.tagsToJson(_songTagsMap(beforeSong)),
+            'beforeTagsJson': beforeSong.toJson(),
           });
           await _journal?.advance(operationId, FileOperationPhase.executing);
         } catch (error) {
@@ -154,12 +161,12 @@ class ApplyOrganizationUseCase {
           songId: change.songId,
           beforePath: change.currentPath,
           afterPath: afterPath,
-          beforeTagsJson: UndoPayload.tagsToJson(_songTagsMap(beforeSong)),
-          afterTagsJson: UndoPayload.tagsToJson(
-            writtenTags == null
-                ? _songTagsMap(beforeSong)
-                : _songTagsMap(writtenTags),
-          ),
+          beforeTagsJson: beforeSong.toJson(),
+          afterTagsJson:
+              (change.tagChanges == null
+                      ? beforeSong
+                      : beforeSong.withChanges(change.tagChanges!))
+                  .toJson(),
         );
 
         final job = Job(
@@ -237,20 +244,6 @@ class ApplyOrganizationUseCase {
       return UndoOperation.rename;
     }
     return UndoOperation.move;
-  }
-
-  Map<String, String?> _songTagsMap(Song? song) {
-    if (song == null) {
-      return const {};
-    }
-    return {
-      'title': song.title,
-      'artistName': song.artistName,
-      'albumTitle': song.albumTitle,
-      'year': song.year?.toString(),
-      'trackNumber': song.trackNumber?.toString(),
-      'genre': song.genre,
-    };
   }
 }
 
