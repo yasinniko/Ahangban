@@ -11,6 +11,7 @@ import 'package:app/presentation/core/ui_message.dart';
 import 'package:app/presentation/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:app/presentation/localization/app_localizations.dart';
 
 final settingsRepositoryProvider = Provider<ISettingsRepository>(
   (ref) => getIt<ISettingsRepository>(),
@@ -41,6 +42,17 @@ final settingsProvider =
     NotifierProvider<SettingsNotifier, AsyncValue<AppSettings>>(
       SettingsNotifier.new,
     );
+
+final localeProvider = NotifierProvider<LocaleController, String>(
+  LocaleController.new,
+);
+
+class LocaleController extends Notifier<String> {
+  @override
+  String build() => 'system';
+
+  void setLocale(String locale) => state = locale;
+}
 
 class SettingsNotifier extends Notifier<AsyncValue<AppSettings>> {
   @override
@@ -109,6 +121,9 @@ class SettingsNotifier extends Notifier<AsyncValue<AppSettings>> {
   Future<void> setThemeMode(String mode) =>
       update((s) => s.copyWith(themeMode: mode));
 
+  Future<void> setLocale(String locale) =>
+      update((s) => s.copyWith(locale: locale));
+
   Future<void> setParallelWorkers(int count) =>
       update((s) => s.copyWith(parallelWorkerCount: count.clamp(1, 8)));
 
@@ -143,6 +158,9 @@ class SettingsNotifier extends Notifier<AsyncValue<AppSettings>> {
     ref
         .read(themeModeProvider.notifier)
         .setMode(_parseTheme(settings.themeMode));
+    ref
+        .read(localeProvider.notifier)
+        .setLocale(AppLocalizations.normalizeLocale(settings.locale));
   }
 
   ThemeMode _parseTheme(String mode) {

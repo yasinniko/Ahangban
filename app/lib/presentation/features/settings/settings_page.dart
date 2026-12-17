@@ -218,6 +218,26 @@ class _SettingsFormState extends ConsumerState<_SettingsForm> {
       children: [
         Text('Appearance', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          key: const Key('languageSelector'),
+          value: ref.watch(localeProvider),
+          decoration: const InputDecoration(
+            labelText: 'Language / زبان',
+            border: OutlineInputBorder(),
+          ),
+          items: const [
+            DropdownMenuItem(
+              value: 'system',
+              child: Text('System / زبان سیستم'),
+            ),
+            DropdownMenuItem(value: 'en', child: Text('English / انگلیسی')),
+            DropdownMenuItem(value: 'fa', child: Text('Persian / فارسی')),
+          ],
+          onChanged: (value) {
+            if (value != null) notifier.setLocale(value);
+          },
+        ),
+        const SizedBox(height: 16),
         SegmentedButton<String>(
           segments: const [
             ButtonSegment(value: 'system', label: Text('System')),

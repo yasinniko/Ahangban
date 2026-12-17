@@ -1,6 +1,7 @@
 /// Persisted application preferences (Phase 10).
 class AppSettings {
   const AppSettings({
+    this.locale = 'system',
     this.themeMode = 'system',
     this.parallelWorkerCount = 2,
     this.musicBrainzMinIntervalMs = 1100,
@@ -13,6 +14,9 @@ class AppSettings {
 
   /// `system` | `light` | `dark`
   final String themeMode;
+
+  /// `system` | `en` | `fa`.
+  final String locale;
 
   /// Concurrent job workers (1–8).
   final int parallelWorkerCount;
@@ -38,6 +42,7 @@ class AppSettings {
   static const defaults = AppSettings();
 
   AppSettings copyWith({
+    String? locale,
     String? themeMode,
     int? parallelWorkerCount,
     int? musicBrainzMinIntervalMs,
@@ -48,6 +53,7 @@ class AppSettings {
     String? libraryPath,
   }) {
     return AppSettings(
+      locale: locale ?? this.locale,
       themeMode: themeMode ?? this.themeMode,
       parallelWorkerCount: parallelWorkerCount ?? this.parallelWorkerCount,
       musicBrainzMinIntervalMs:

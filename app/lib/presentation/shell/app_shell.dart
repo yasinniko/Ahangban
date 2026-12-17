@@ -5,17 +5,16 @@ import 'package:go_router/go_router.dart';
 import '../core/ui_message.dart';
 import '../providers/settings_providers.dart';
 import '../theme/app_theme.dart';
+import '../localization/app_localizations.dart';
 
 class AppShell extends ConsumerWidget {
-  const AppShell({
-    required this.navigationShell,
-    super.key,
-  });
+  const AppShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     // Ensure settings (workers / theme / rate limits) hydrate at app start.
     ref.watch(settingsProvider);
 
@@ -29,8 +28,9 @@ class AppShell extends ConsumerWidget {
         ..showSnackBar(
           SnackBar(
             content: Text(next.text),
-            backgroundColor:
-                next.isError ? Theme.of(context).colorScheme.error : null,
+            backgroundColor: next.isError
+                ? Theme.of(context).colorScheme.error
+                : null,
           ),
         );
       ref.read(uiMessageProvider.notifier).clear();
@@ -55,51 +55,53 @@ class AppShell extends ConsumerWidget {
               trailing: Column(
                 children: [
                   IconButton(
-                    tooltip: 'Settings',
+                    tooltip: l10n.settings,
                     onPressed: () => context.push('/settings'),
                     icon: const Icon(Icons.settings_outlined),
                   ),
                   IconButton(
-                    tooltip: 'History & Logs',
+                    tooltip: l10n.history,
                     onPressed: () => context.push('/history'),
                     icon: const Icon(Icons.history),
                   ),
-                  _ThemeToggle(onPressed: () {
-                    final current = ref.read(themeModeProvider);
-                    final next = switch (current) {
-                      ThemeMode.light => 'dark',
-                      ThemeMode.dark => 'light',
-                      ThemeMode.system => 'dark',
-                    };
-                    ref.read(settingsProvider.notifier).setThemeMode(next);
-                  }),
+                  _ThemeToggle(
+                    onPressed: () {
+                      final current = ref.read(themeModeProvider);
+                      final next = switch (current) {
+                        ThemeMode.light => 'dark',
+                        ThemeMode.dark => 'light',
+                        ThemeMode.system => 'dark',
+                      };
+                      ref.read(settingsProvider.notifier).setThemeMode(next);
+                    },
+                  ),
                 ],
               ),
-              destinations: const [
+              destinations: [
                 NavigationRailDestination(
                   icon: Icon(Icons.dashboard_outlined),
                   selectedIcon: Icon(Icons.dashboard),
-                  label: Text('Home'),
+                  label: Text(l10n.home),
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.queue_music_outlined),
                   selectedIcon: Icon(Icons.queue_music),
-                  label: Text('Jobs'),
+                  label: Text(l10n.jobs),
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.library_music_outlined),
                   selectedIcon: Icon(Icons.library_music),
-                  label: Text('Library'),
+                  label: Text(l10n.library),
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.drive_file_rename_outline),
                   selectedIcon: Icon(Icons.drive_file_rename_outline),
-                  label: Text('Organize'),
+                  label: Text(l10n.organize),
                 ),
                 NavigationRailDestination(
                   icon: Icon(Icons.health_and_safety_outlined),
                   selectedIcon: Icon(Icons.health_and_safety),
-                  label: Text('Integrity'),
+                  label: Text(l10n.integrity),
                 ),
               ],
             ),
@@ -113,20 +115,20 @@ class AppShell extends ConsumerWidget {
     if (useDrawer) {
       return Scaffold(
         appBar: AppBar(
-          title: Text(_titleForIndex(navigationShell.currentIndex)),
+          title: Text(_titleForIndex(navigationShell.currentIndex, l10n)),
           actions: [
             IconButton(
-              tooltip: 'History & Logs',
+              tooltip: l10n.history,
               onPressed: () => context.push('/history'),
               icon: const Icon(Icons.history),
             ),
             IconButton(
-              tooltip: 'Settings',
+              tooltip: l10n.settings,
               onPressed: () => context.push('/settings'),
               icon: const Icon(Icons.settings_outlined),
             ),
             IconButton(
-              tooltip: 'Toggle theme',
+              tooltip: l10n.toggleTheme,
               onPressed: () {
                 final current = ref.read(themeModeProvider);
                 final next = switch (current) {
@@ -146,7 +148,7 @@ class AppShell extends ConsumerWidget {
             Navigator.of(context).pop();
             navigationShell.goBranch(index);
           },
-          children: const [
+          children: [
             Padding(
               padding: EdgeInsets.fromLTRB(16, 24, 16, 12),
               child: Text('آهنگ‌بان'),
@@ -154,27 +156,27 @@ class AppShell extends ConsumerWidget {
             NavigationDrawerDestination(
               icon: Icon(Icons.dashboard_outlined),
               selectedIcon: Icon(Icons.dashboard),
-              label: Text('Home'),
+              label: Text(l10n.home),
             ),
             NavigationDrawerDestination(
               icon: Icon(Icons.queue_music_outlined),
               selectedIcon: Icon(Icons.queue_music),
-              label: Text('Operations Queue'),
+              label: Text(l10n.jobs),
             ),
             NavigationDrawerDestination(
               icon: Icon(Icons.library_music_outlined),
               selectedIcon: Icon(Icons.library_music),
-              label: Text('Library'),
+              label: Text(l10n.library),
             ),
             NavigationDrawerDestination(
               icon: Icon(Icons.drive_file_rename_outline),
               selectedIcon: Icon(Icons.drive_file_rename_outline),
-              label: Text('Organize'),
+              label: Text(l10n.organize),
             ),
             NavigationDrawerDestination(
               icon: Icon(Icons.health_and_safety_outlined),
               selectedIcon: Icon(Icons.health_and_safety),
-              label: Text('Integrity'),
+              label: Text(l10n.integrity),
             ),
           ],
         ),
@@ -184,20 +186,20 @@ class AppShell extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titleForIndex(navigationShell.currentIndex)),
+        title: Text(_titleForIndex(navigationShell.currentIndex, l10n)),
         actions: [
           IconButton(
-            tooltip: 'History & Logs',
+            tooltip: l10n.history,
             onPressed: () => context.push('/history'),
             icon: const Icon(Icons.history),
           ),
           IconButton(
-            tooltip: 'Settings',
+            tooltip: l10n.settings,
             onPressed: () => context.push('/settings'),
             icon: const Icon(Icons.settings_outlined),
           ),
           IconButton(
-            tooltip: 'Toggle theme',
+            tooltip: l10n.toggleTheme,
             onPressed: () {
               final current = ref.read(themeModeProvider);
               final next = switch (current) {
@@ -215,45 +217,45 @@ class AppShell extends ConsumerWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: navigationShell.goBranch,
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Icons.dashboard_outlined),
             selectedIcon: Icon(Icons.dashboard),
-            label: 'Home',
+            label: l10n.home,
           ),
           NavigationDestination(
             icon: Icon(Icons.queue_music_outlined),
             selectedIcon: Icon(Icons.queue_music),
-            label: 'Jobs',
+            label: l10n.jobs,
           ),
           NavigationDestination(
             icon: Icon(Icons.library_music_outlined),
             selectedIcon: Icon(Icons.library_music),
-            label: 'Library',
+            label: l10n.library,
           ),
           NavigationDestination(
             icon: Icon(Icons.drive_file_rename_outline),
             selectedIcon: Icon(Icons.drive_file_rename_outline),
-            label: 'Organize',
+            label: l10n.organize,
           ),
           NavigationDestination(
             icon: Icon(Icons.health_and_safety_outlined),
             selectedIcon: Icon(Icons.health_and_safety),
-            label: 'Integrity',
+            label: l10n.integrity,
           ),
         ],
       ),
     );
   }
 
-  String _titleForIndex(int index) {
+  String _titleForIndex(int index, AppLocalizations l10n) {
     return switch (index) {
-      0 => 'Home',
-      1 => 'Operations Queue',
-      2 => 'Library',
-      3 => 'Organize',
-      4 => 'Integrity',
-      _ => 'آهنگ‌بان',
+      0 => l10n.home,
+      1 => l10n.jobs,
+      2 => l10n.library,
+      3 => l10n.organize,
+      4 => l10n.integrity,
+      _ => l10n.appName,
     };
   }
 }

@@ -9,6 +9,7 @@ import 'package:injectable/injectable.dart';
 
 /// Settings keys stored in [AppMetas].
 abstract final class SettingsKeys {
+  static const locale = 'settings.locale';
   static const themeMode = 'settings.themeMode';
   static const parallelWorkers = 'settings.parallelWorkerCount';
   static const musicBrainzInterval = 'settings.musicBrainzMinIntervalMs';
@@ -19,6 +20,7 @@ abstract final class SettingsKeys {
   static const libraryPath = 'settings.libraryPath';
 
   static const all = <String>{
+    locale,
     themeMode,
     parallelWorkers,
     musicBrainzInterval,
@@ -49,6 +51,7 @@ class DriftSettingsRepository implements ISettingsRepository {
         parallelWorkerCount: settings.clampedParallelWorkers,
       );
       await _upsert(SettingsKeys.themeMode, clamped.themeMode);
+      await _upsert(SettingsKeys.locale, clamped.locale);
       await _upsert(
         SettingsKeys.parallelWorkers,
         '${clamped.parallelWorkerCount}',
@@ -91,6 +94,7 @@ class DriftSettingsRepository implements ISettingsRepository {
     final map = {for (final row in rows) row.key: row.value};
     final defaults = AppSettings.defaults;
     return AppSettings(
+      locale: map[SettingsKeys.locale] ?? defaults.locale,
       themeMode: map[SettingsKeys.themeMode] ?? defaults.themeMode,
       parallelWorkerCount:
           int.tryParse(map[SettingsKeys.parallelWorkers] ?? '') ??
