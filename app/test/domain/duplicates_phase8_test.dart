@@ -90,8 +90,38 @@ void main() {
       ]);
       expect(groups, hasLength(1));
       expect(groups.first.matchStrategy, DuplicateMatchStrategy.audioHash);
-      expect(groups.first.members.map((m) => m.songId), containsAll(['1', '2']));
+      expect(
+        groups.first.members.map((m) => m.songId),
+        containsAll(['1', '2']),
+      );
       expect(groups.first.recommendedSongId, isNotNull);
+    });
+
+    test('fingerprint and duration edges cannot expand an exact group', () {
+      final groups = DuplicateDetectionEngine().detect([
+        _track(id: 'a', path: 'a.wav', hash: 'same', fingerprint: 'f1'),
+        _track(id: 'b', path: 'b.wav', hash: 'same', fingerprint: 'f2'),
+        _track(id: 'c', path: 'c.wav', hash: 'different', fingerprint: 'f2'),
+      ]);
+
+      expect(groups, hasLength(1));
+      expect(groups.single.matchStrategy, DuplicateMatchStrategy.audioHash);
+      expect(groups.single.members.map((member) => member.songId), ['a', 'b']);
+    });
+
+    test('duration groups stay within the full tolerance span', () {
+      final groups = DuplicateDetectionEngine().detect([
+        _track(id: 'a', path: 'a.wav', durationMs: 10000),
+        _track(id: 'b', path: 'b.wav', durationMs: 11500),
+        _track(id: 'c', path: 'c.wav', durationMs: 13000),
+      ]);
+
+      expect(groups, hasLength(1));
+      expect(
+        groups.single.matchStrategy,
+        DuplicateMatchStrategy.durationBitrate,
+      );
+      expect(groups.single.members.map((member) => member.songId), ['a', 'b']);
     });
 
     test('groups by fingerprint when hashes differ', () {
@@ -129,7 +159,10 @@ void main() {
       expect(preview.isDryRun, isTrue);
       expect(preview.changes, hasLength(1));
       expect(preview.changes.first.proposedPath, contains(r'Unknown'));
-      expect(preview.changes.first.proposedPath.endsWith('track01.mp3'), isTrue);
+      expect(
+        preview.changes.first.proposedPath.endsWith('track01.mp3'),
+        isTrue,
+      );
     });
 
     test('rejects empty library root', () {

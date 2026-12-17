@@ -13,6 +13,12 @@ class RenameTemplateEngine {
     '%genre%',
   };
 
+  static final _invalid = RegExp(r'[<>:"/\\|?*\x00-\x1F]');
+  static final _reserved = RegExp(
+    r'^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³]) *($|\.)',
+    caseSensitive: false,
+  );
+
   const RenameTemplateEngine();
 
   /// Renders [template] using [context]. Returns basename without directory.
@@ -31,9 +37,7 @@ class RenameTemplateEngine {
     final album = _sanitize(
       context.albumTitle ?? song.albumTitle ?? 'Unknown Album',
     );
-    final title = _sanitize(
-      song.title.isEmpty ? 'Unknown Title' : song.title,
-    );
+    final title = _sanitize(song.title.isEmpty ? 'Unknown Title' : song.title);
     final track = song.trackNumber?.toString().padLeft(2, '0') ?? '00';
     final year = song.year?.toString() ?? '';
     final genre = _sanitize(song.genre ?? '');
@@ -57,6 +61,13 @@ class RenameTemplateEngine {
     rendered = rendered.replaceAll(RegExp(r'\s+'), ' ');
     rendered = rendered.replaceAll(RegExp(r'[. ]+$'), '');
 
+    if (rendered.isEmpty ||
+        _invalid.hasMatch(rendered) ||
+        _reserved.hasMatch(rendered)) {
+      return const Left(
+        ValidationFailure('Rename template rendered an invalid filename'),
+      );
+    }
     final ext = context.extension.startsWith('.')
         ? context.extension
         : (context.extension.isEmpty ? '' : '.${context.extension}');

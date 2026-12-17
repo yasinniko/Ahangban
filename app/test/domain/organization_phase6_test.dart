@@ -207,29 +207,47 @@ void main() {
   });
 
   group('ApplyOrganizationUseCase undo jobs', () {
-    test('refuses mutations when the pre-change snapshot cannot be read', () async {
-      var mutations = 0;
-      final tagEditor = RustTagEditorRepository.forTesting(
-        _SilentLogger(),
-        readTags: ({required String path}) => throw FileSystemException('read failed', path),
-        writeTags: ({required String path, required AudioTags tags}) {
-          mutations++;
-          return path;
-        },
-        moveFile: ({required String sourcePath, required String destinationPath}) {
-          mutations++;
-          return destinationPath;
-        },
-      );
-      final queue = _FakeJobQueue();
-      final result = await ApplyOrganizationUseCase.forTesting(tagEditor, queue)
-          .call(preview: const PreviewResult(changes: [
-            FileChangePreview(songId: 's1', currentPath: '/a.mp3', proposedPath: '/b.mp3'),
-          ])).run();
-      expect(result.isLeft(), isTrue);
-      expect(mutations, 0);
-      expect(queue.enqueued, isEmpty);
-    });
+    test(
+      'refuses mutations when the pre-change snapshot cannot be read',
+      () async {
+        var mutations = 0;
+        final tagEditor = RustTagEditorRepository.forTesting(
+          _SilentLogger(),
+          readTags: ({required String path}) async =>
+              throw FileSystemException('read failed', path),
+          writeTags: ({required String path, required AudioTags tags}) async {
+            mutations++;
+            return path;
+          },
+          moveFile:
+              ({
+                required String sourcePath,
+                required String destinationPath,
+              }) async {
+                mutations++;
+                return destinationPath;
+              },
+        );
+        final queue = _FakeJobQueue();
+        final result =
+            await ApplyOrganizationUseCase.forTesting(tagEditor, queue)
+                .call(
+                  preview: const PreviewResult(
+                    changes: [
+                      FileChangePreview(
+                        songId: 's1',
+                        currentPath: '/a.mp3',
+                        proposedPath: '/b.mp3',
+                      ),
+                    ],
+                  ),
+                )
+                .run();
+        expect(result.isLeft(), isTrue);
+        expect(mutations, 0);
+        expect(queue.enqueued, isEmpty);
+      },
+    );
 
     test('enqueues undo job for each physical change', () async {
       final calls = <String>[];

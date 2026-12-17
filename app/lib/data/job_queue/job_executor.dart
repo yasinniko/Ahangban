@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:app/application/analyze_audio_integrity_use_case.dart';
 import 'package:app/application/detect_duplicates_use_case.dart';
 import 'package:app/application/execute_undo_use_case.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
 import 'package:app/data/settings/job_concurrency_controller.dart';
+import 'package:app/data/job_queue/file_operation_journal.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
@@ -12,6 +15,7 @@ import 'package:app/domain/repositories/i_music_library_repository.dart';
 import 'package:app/domain/repositories/i_tag_editor_repository.dart';
 import 'package:app/domain/services/metadata_cleaning_service.dart';
 import 'package:app/src/rust/api/audio_parser.dart';
+import 'package:crypto/crypto.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:path/path.dart' as p;
@@ -37,6 +41,7 @@ class JobExecutor {
     this._detectDuplicates,
     this._tagEditor,
     this._concurrency,
+    this._journal,
   ) : _audioProbe = parseAudioProbe;
 
   /// Test constructor that injects a fake probe (avoids native Rust).
@@ -49,6 +54,7 @@ class JobExecutor {
     this._analyzeIntegrity,
     this._detectDuplicates,
     this._tagEditor,
+    this._journal,
     JobConcurrencyController? concurrency,
   }) : _concurrency = concurrency ?? JobConcurrencyController();
 
@@ -61,6 +67,7 @@ class JobExecutor {
   final ITagEditorRepository? _tagEditor;
   final JobConcurrencyController _concurrency;
   final AudioProbeFn _audioProbe;
+  final FileOperationJournal? _journal;
   final Uuid _uuid = const Uuid();
 
   /// Processes up to [limit] pending jobs using current worker concurrency.
@@ -211,10 +218,54 @@ class JobExecutor {
       );
     }
 
+    final library = _library;
+    final songId = job.payload['songId'];
+    final indexed = await _findIndexedSong(songId);
+    if (indexed != null && !p.equals(indexed.filePath, source)) {
+      throw const ConflictFailure('Indexed quarantine source changed');
+    }
+
+    if (job.payload.containsKey('duplicateGroupId')) {
+      final keepId = job.payload['keepSongId'];
+      final keepPath = job.payload['keepPath'];
+      final keep = await _findIndexedSong(keepId);
+      if (indexed == null ||
+          keep == null ||
+          keepId == songId ||
+          keepPath == null ||
+          !p.equals(keepPath, keep.filePath)) {
+        throw const ConflictFailure('Retained file could not be verified');
+      }
+      final retained = File(keepPath);
+      final candidate = File(source);
+      final retainedPath = await retained.resolveSymbolicLinks();
+      final candidatePath = await candidate.resolveSymbolicLinks();
+      if (p.equals(retainedPath, candidatePath) ||
+          await FileSystemEntity.identical(retainedPath, candidatePath)) {
+        throw const ConflictFailure('Candidate refers to the retained file');
+      }
+      final retainedStat = await retained.stat();
+      final candidateStat = await candidate.stat();
+      final retainedHash = await sha256.bind(retained.openRead()).single;
+      final candidateHash = await sha256.bind(candidate.openRead()).single;
+      if (retainedHash != candidateHash ||
+          !_sameFileStamp(retainedStat, await retained.stat()) ||
+          !_sameFileStamp(candidateStat, await candidate.stat())) {
+        throw const ConflictFailure(
+          'Candidate is not a stable, byte-identical copy',
+        );
+      }
+    }
+
+    final operationId = 'quarantine-${job.id}';
+    await _journal?.prepare(operationId, job.payload);
+    await _journal?.advance(operationId, FileOperationPhase.executing);
+
     final moved = await tagEditor
         .moveFile(sourcePath: source, destinationPath: destination)
         .run();
     moved.match((failure) => throw failure, (_) {});
+    await _journal?.advance(operationId, FileOperationPhase.fileCommitted);
 
     // Persist a paused undo snapshot so the user can restore.
     final undo = UndoPayload(
@@ -233,14 +284,15 @@ class JobExecutor {
     final enqueued = await _jobQueue.enqueue(undoJob).run();
     enqueued.match((failure) => throw failure, (_) {});
 
-    final library = _library;
-    final songId = job.payload['songId'];
-    if (library != null && songId != null && songId.isNotEmpty) {
-      final existing = await library.getSongById(songId).run();
-      await existing.match((_) async {}, (song) async {
-        await library.upsertSong(song.copyWith(filePath: destination)).run();
-      });
+    if (library != null && indexed != null) {
+      final saved = await library
+          .upsertSong(indexed.copyWith(filePath: destination))
+          .run();
+      saved.match((failure) => throw failure, (_) {});
     }
+
+    await _journal?.advance(operationId, FileOperationPhase.databaseCommitted);
+    await _journal?.advance(operationId, FileOperationPhase.completed);
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
     progress.match((failure) => throw failure, (_) {});
@@ -269,17 +321,70 @@ class JobExecutor {
     }
 
     final stopwatch = Stopwatch()..start();
+    final library = _library;
+    final indexed = await _findIndexedSong(payload.songId);
+    if (indexed != null &&
+        !p.equals(indexed.filePath, payload.beforePath) &&
+        !p.equals(indexed.filePath, payload.afterPath)) {
+      throw const ConflictFailure('Indexed undo source changed');
+    }
+    final operationId = 'undo-${job.id}';
+    await _journal?.prepare(operationId, job.payload);
+    await _journal?.advance(operationId, FileOperationPhase.executing);
     final result = await executeUndo(payload).run();
     stopwatch.stop();
     result.match((failure) => throw failure, (_) {});
+    await _journal?.advance(operationId, FileOperationPhase.fileCommitted);
+
+    if (library != null && indexed != null) {
+      var restored = indexed.copyWith(filePath: payload.beforePath);
+      final tagEditor = _tagEditor;
+      if (payload.beforeTagsJson != payload.afterTagsJson &&
+          tagEditor != null) {
+        final read = await tagEditor.readTags(payload.beforePath).run();
+        final tags = read.match((failure) => throw failure, (tags) => tags);
+        restored = restored.copyWith(
+          title: tags.title,
+          artistName: tags.artistName,
+          albumTitle: tags.albumTitle,
+          year: tags.year,
+          trackNumber: tags.trackNumber,
+          genre: tags.genre,
+        );
+      }
+      final saved = await library.upsertSong(restored).run();
+      saved.match((failure) => throw failure, (_) {});
+    }
 
     _logger.performance(
       'Undo ${payload.operation.name} for ${payload.songId}',
       duration: stopwatch.elapsed,
     );
 
+    await _journal?.advance(operationId, FileOperationPhase.databaseCommitted);
+    await _journal?.advance(operationId, FileOperationPhase.completed);
+
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
     progress.match((failure) => throw failure, (_) {});
+  }
+
+  bool _sameFileStamp(FileStat before, FileStat after) =>
+      before.type == FileSystemEntityType.file &&
+      after.type == FileSystemEntityType.file &&
+      before.size == after.size &&
+      before.modified == after.modified &&
+      before.changed == after.changed;
+
+  Future<Song?> _findIndexedSong(String? id) async {
+    final library = _library;
+    if (library == null || id == null || id.isEmpty || id == 'unknown') {
+      return null;
+    }
+    final lookup = await library.getSongById(id).run();
+    return lookup.match((failure) {
+      if (failure is NotFoundFailure) return null;
+      throw failure;
+    }, (song) => song);
   }
 
   Future<void> _executeAudioParse(Job job) async {

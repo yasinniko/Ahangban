@@ -32,6 +32,7 @@ import '../core/logging/app_logger.dart' as _i412;
 import '../data/dashboard/drift_dashboard_repository.dart' as _i65;
 import '../data/integrity/drift_integrity_repository.dart' as _i88;
 import '../data/job_queue/drift_job_queue_repository.dart' as _i124;
+import '../data/job_queue/file_operation_journal.dart' as _i472;
 import '../data/job_queue/job_executor.dart' as _i365;
 import '../data/library/drift_music_library_repository.dart' as _i834;
 import '../data/network/api_rate_limiter.dart' as _i94;
@@ -165,6 +166,8 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i620.ApplyOrganizationUseCase(
         gh<_i842.ITagEditorRepository>(),
         gh<_i854.IJobQueueRepository>(),
+        gh<_i294.IMusicLibraryRepository>(),
+        _i472.FileOperationJournal(gh<_i951.AppDatabase>()),
       ),
     );
     gh.lazySingleton<_i513.IMetadataProviderPlugin>(
@@ -220,6 +223,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i806.DetectDuplicatesUseCase>(),
         gh<_i842.ITagEditorRepository>(),
         gh<_i89.JobConcurrencyController>(),
+        _i472.FileOperationJournal(gh<_i951.AppDatabase>()),
       ),
     );
     gh.lazySingleton<_i405.MetadataPluginRegistry>(

@@ -2,7 +2,6 @@ import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
 import 'package:app/domain/entities/duplicate_group.dart';
 import 'package:app/domain/entities/job.dart';
-import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_integrity_repository.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
 import 'package:app/domain/repositories/i_music_library_repository.dart';
@@ -60,15 +59,20 @@ class ResolveDuplicatesUseCase {
       if (retainedFailure != null) {
         return Left(retainedFailure);
       }
-      var enqueued = 0;
+      final keep = retained.getOrElse((f) => throw f);
+      final jobs = <Job>[];
       for (final member in group.members) {
         if (member.songId == keepSongId) {
           continue;
         }
         final songResult = await _library.getSongById(member.songId).run();
-        final song = songResult.fold<Song?>((_) => null, (s) => s);
-        if (song == null) {
-          continue;
+        final failure = songResult.fold<AppFailure?>((f) => f, (_) => null);
+        if (failure != null) return Left(failure);
+        final song = songResult.getOrElse((f) => throw f);
+        if (p.equals(keep.filePath, song.filePath)) {
+          return const Left(
+            ConflictFailure('Two records refer to the retained path'),
+          );
         }
         final trashPath = p.join(
           p.dirname(song.filePath),
@@ -85,14 +89,19 @@ class ResolveDuplicatesUseCase {
             'sourcePath': song.filePath,
             'destinationPath': trashPath,
             'duplicateGroupId': group.id,
+            'keepSongId': keep.id,
+            'keepPath': keep.filePath,
           },
         );
+        jobs.add(job);
+      }
+
+      for (final job in jobs) {
         final result = await _jobQueue.enqueue(job).run();
         final failure = result.fold<AppFailure?>((f) => f, (_) => null);
         if (failure != null) {
           return Left(failure);
         }
-        enqueued++;
       }
 
       final removed = await _integrity.removeDuplicateGroup(group.id).run();
@@ -103,19 +112,29 @@ class ResolveDuplicatesUseCase {
 
       _logger.debug(
         'Duplicate group ${group.id} resolved; keep=$keepSongId '
-        'quarantineJobs=$enqueued',
+        'quarantineJobs=${jobs.length}',
       );
-      return Right(enqueued);
+      return Right(jobs.length);
     });
   }
 
-  /// Automated quarantine is intentionally unavailable until each member
-  /// is independently verified against the retained file.
+  /// Only exact candidates qualify. The worker independently verifies the
+  /// retained file and the candidate immediately before quarantine.
   AppTask<int> autoResolveAll(List<DuplicateGroup> groups) {
-    return TaskEither.left(
-      const ValidationFailure(
-        'Automatic quarantine is disabled; review duplicate candidates individually',
-      ),
-    );
+    return TaskEither(() async {
+      var queued = 0;
+      for (final group in groups) {
+        final keep = group.recommendedSongId;
+        if (group.matchStrategy != DuplicateMatchStrategy.audioHash ||
+            keep == null) {
+          continue;
+        }
+        final result = await resolveGroup(group: group, keepSongId: keep).run();
+        final failure = result.fold<AppFailure?>((f) => f, (_) => null);
+        if (failure != null) return Left(failure);
+        queued += result.getOrElse((f) => throw f);
+      }
+      return Right(queued);
+    });
   }
 }

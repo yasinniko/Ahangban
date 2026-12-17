@@ -4,6 +4,7 @@ import 'package:injectable/injectable.dart';
 import '../core/errors/app_failure.dart';
 import '../core/logging/app_logger.dart';
 import '../db/app_database.dart';
+import '../data/job_queue/file_operation_journal.dart';
 import '../src/rust/api/audio_parser.dart';
 
 /// Phase 1 bootstrap: verify infrastructure wiring without UI features.
@@ -19,13 +20,19 @@ class BootstrapUseCase {
 
     try {
       // Touch Drift so the background isolate connection is established.
-      await _database.into(_database.appMetas).insertOnConflictUpdate(
-            AppMetasCompanion.insert(
-              key: 'phase',
-              value: '1',
-            ),
+      await _database
+          .into(_database.appMetas)
+          .insertOnConflictUpdate(
+            AppMetasCompanion.insert(key: 'phase', value: '1'),
           );
       _logger.debug('Drift background isolate connection verified');
+
+      final interrupted = await FileOperationJournal(_database).interrupted();
+      if (interrupted.isNotEmpty) {
+        _logger.error(
+          'File operations require recovery: ${interrupted.join(', ')}',
+        );
+      }
 
       // Verify flutter_rust_bridge Day-1 API is reachable.
       final probe = parseAudioProbe(path: 'phase1-probe');
@@ -36,16 +43,9 @@ class BootstrapUseCase {
       return const Right(unit);
     } catch (error, stackTrace) {
       stopwatch.stop();
-      _logger.error(
-        'Bootstrap failed',
-        error: error,
-        stackTrace: stackTrace,
-      );
+      _logger.error('Bootstrap failed', error: error, stackTrace: stackTrace);
       return Left(
-        InfrastructureFailure(
-          'Phase 1 bootstrap failed',
-          cause: error,
-        ),
+        InfrastructureFailure('Phase 1 bootstrap failed', cause: error),
       );
     }
   }

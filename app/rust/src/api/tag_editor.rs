@@ -71,7 +71,8 @@ fn read_tags_inner(path: &str) -> Result<AudioTags, String> {
 
 fn write_tags_atomic_inner(path: &str, tags: &AudioTags) -> Result<(), String> {
     let dest = Path::new(path);
-    if !dest.exists() {
+    reject_link_components(dest)?;
+    if !dest.is_file() {
         return Err(format!("file not found: {path}"));
     }
 
@@ -86,30 +87,34 @@ fn write_tags_atomic_inner(path: &str, tags: &AudioTags) -> Result<(), String> {
     let tmp = parent.join(format!("{file_name}.musesync.tmp"));
     let bak = parent.join(format!("{file_name}.musesync.bak"));
 
-    // 1) Copy original → temp
-    fs::copy(dest, &tmp).map_err(|e| format!("temp copy failed: {e}"))?;
-
-    // 2) Write tags onto temp (or sidecar for non-mp3)
-    if is_mp3(dest) {
-        // The temporary file ends in .tmp, not .mp3. Detect the original format.
-        if let Err(error) = write_id3(&tmp, tags) {
-            let _ = fs::remove_file(&tmp);
-            return Err(error);
-        }
-    } else {
-        let sidecar_tmp = PathBuf::from(format!(
-            "{}.musesync.tags.json.tmp",
-            dest.to_string_lossy()
-        ));
+    if !is_mp3(dest) {
+        let sidecar_tmp = PathBuf::from(format!("{}.musesync.tags.json.tmp", dest.to_string_lossy()));
         let sidecar_final = sidecar_path(dest);
-        let json = serde_json::to_string_pretty(tags).map_err(|e| e.to_string())?;
-        atomic_write_bytes(&sidecar_tmp, &sidecar_final, json.as_bytes())?;
-        // Non-mp3: audio bytes unchanged; remove audio temp copy.
-        let _ = fs::remove_file(&tmp);
-        return Ok(());
+        reject_link_components(&sidecar_final)?;
+        let json = serde_json::to_vec_pretty(tags).map_err(|e| e.to_string())?;
+        return atomic_write_bytes(&sidecar_tmp, &sidecar_final, &json);
     }
 
-    // 3) Replace original with temp using backup swap (Windows-safe).
+    // Reserve the temporary path without replacing a prior recovery file.
+    let mut original = fs::File::open(dest).map_err(|e| format!("open original failed: {e}"))?;
+    let mut staged = fs::OpenOptions::new().create_new(true).write(true).open(&tmp)
+        .map_err(|e| format!("reserve temporary tag file failed: {e}"))?;
+    let copied = std::io::copy(&mut original, &mut staged)
+        .and_then(|_| staged.set_permissions(original.metadata()?.permissions()));
+    drop(staged);
+    drop(original);
+    if let Err(error) = copied {
+        let _ = fs::remove_file(&tmp);
+        return Err(format!("temp copy failed: {error}"));
+    }
+
+    if let Err(error) = write_id3(&tmp, tags)
+        .and_then(|_| fs::OpenOptions::new().write(true).open(&tmp).and_then(|file| file.sync_all()).map_err(|e| e.to_string()))
+    {
+        let _ = fs::remove_file(&tmp);
+        return Err(error);
+    }
+
     replace_with_backup(&tmp, dest, &bak)?;
     Ok(())
 }
@@ -120,6 +125,8 @@ fn write_tags_atomic_inner(path: &str, tags: &AudioTags) -> Result<(), String> {
 fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String> {
     let src = Path::new(source);
     let dest = Path::new(destination);
+    reject_link_components(src)?;
+    reject_link_components(dest)?;
     let metadata = fs::symlink_metadata(src).map_err(|e| format!("source unavailable: {e}"))?;
     if !metadata.file_type().is_file() {
         return Err("source must be a regular file, not a symlink".into());
@@ -137,15 +144,36 @@ fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String>
     if let Some(parent) = dest.parent().filter(|p| !p.as_os_str().is_empty()) {
         fs::create_dir_all(parent).map_err(|e| format!("mkdir failed: {e}"))?;
     }
+    reject_link_components(dest)?;
     fs::hard_link(src, dest).map_err(|e| format!("safe move refused; source retained: {e}"))?;
     // If removal fails, preserve both names for manual recovery; never delete
     // the published destination on an ambiguous outcome.
     fs::remove_file(src).map_err(|e| format!("source removal failed; inspect both paths: {e}"))
 }
 
+fn reject_link_components(path: &Path) -> Result<(), String> {
+    for component in path.ancestors().filter(|part| !part.as_os_str().is_empty()) {
+        let metadata = match fs::symlink_metadata(component) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(error) => return Err(format!("path inspection failed for {}: {error}", component.display())),
+        };
+        let is_link = metadata.file_type().is_symlink();
+        #[cfg(windows)]
+        let is_link = {
+            use std::os::windows::fs::MetadataExt;
+            is_link || metadata.file_attributes() & 0x0400 != 0
+        };
+        if is_link {
+            return Err(format!("symbolic link or reparse point refused: {}", component.display()));
+        }
+    }
+    Ok(())
+}
+
 fn replace_with_backup(tmp: &Path, dest: &Path, bak: &Path) -> Result<(), String> {
-    if bak.exists() {
-        fs::remove_file(bak).map_err(|e| format!("cleanup bak failed: {e}"))?;
+    if fs::symlink_metadata(bak).is_ok() {
+        return Err("a previous tag backup exists; recovery required".into());
     }
     fs::rename(dest, bak).map_err(|e| format!("backup rename failed: {e}"))?;
     match fs::rename(tmp, dest) {
@@ -164,7 +192,7 @@ fn replace_with_backup(tmp: &Path, dest: &Path, bak: &Path) -> Result<(), String
 
 fn atomic_write_bytes(tmp: &Path, dest: &Path, bytes: &[u8]) -> Result<(), String> {
     {
-        let mut file = fs::File::create(tmp).map_err(|e| e.to_string())?;
+        let mut file = fs::OpenOptions::new().create_new(true).write(true).open(tmp).map_err(|e| e.to_string())?;
         file.write_all(bytes).map_err(|e| e.to_string())?;
         file.sync_all().map_err(|e| e.to_string())?;
     }
@@ -189,8 +217,14 @@ fn sidecar_path(path: &Path) -> PathBuf {
     PathBuf::from(format!("{}.musesync.tags.json", path.to_string_lossy()))
 }
 
+fn load_id3(path: &Path) -> Result<id3::Tag, String> {
+    id3::no_tag_ok(id3::Tag::read_from_path(path))
+        .map(|tag| tag.unwrap_or_default())
+        .map_err(|error| format!("id3 read failed: {error}"))
+}
+
 fn read_id3(path: &Path) -> Result<AudioTags, String> {
-    let tag = id3::Tag::read_from_path(path).unwrap_or_default();
+    let tag = load_id3(path)?;
     Ok(AudioTags {
         title: tag.title().map(|s| s.to_string()),
         artist: tag.artist().map(|s| s.to_string()),
@@ -202,7 +236,7 @@ fn read_id3(path: &Path) -> Result<AudioTags, String> {
 }
 
 fn write_id3(path: &Path, tags: &AudioTags) -> Result<(), String> {
-    let mut tag = id3::Tag::read_from_path(path).unwrap_or_default();
+    let mut tag = load_id3(path)?;
     if let Some(title) = &tags.title {
         tag.set_title(title);
     }

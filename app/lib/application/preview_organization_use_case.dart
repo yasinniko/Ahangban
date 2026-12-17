@@ -1,3 +1,4 @@
+import 'package:app/application/organization_destination_check.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/domain/dtos/preview_result.dart';
 import 'package:app/domain/dtos/song_naming_context.dart';
@@ -9,15 +10,13 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:path/path.dart' as p;
 
-/// Builds a dry-run [PreviewResult] without touching the filesystem.
+/// Builds a dry-run [PreviewResult] without modifying the filesystem.
 @injectable
 class PreviewOrganizationUseCase {
-  PreviewOrganizationUseCase()
-      : _renameEngine = const RenameTemplateEngine();
+  PreviewOrganizationUseCase() : _renameEngine = const RenameTemplateEngine();
 
-  PreviewOrganizationUseCase.forTesting({
-    RenameTemplateEngine? renameEngine,
-  }) : _renameEngine = renameEngine ?? const RenameTemplateEngine();
+  PreviewOrganizationUseCase.forTesting({RenameTemplateEngine? renameEngine})
+    : _renameEngine = renameEngine ?? const RenameTemplateEngine();
 
   final RenameTemplateEngine _renameEngine;
 
@@ -76,6 +75,9 @@ class PreviewOrganizationUseCase {
         ),
       );
     }
+
+    final conflict = checkOrganizationDestinations(changes);
+    if (conflict != null) return Left(conflict);
 
     return Right(PreviewResult(changes: changes, isDryRun: true));
   }

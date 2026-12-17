@@ -1,10 +1,12 @@
+import 'package:app/application/organization_destination_check.dart';
 import 'package:app/core/errors/app_failure.dart';
+import 'package:app/data/job_queue/file_operation_journal.dart';
 import 'package:app/domain/dtos/preview_result.dart';
-import 'package:app/domain/dtos/tag_write_request.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
+import 'package:app/domain/repositories/i_music_library_repository.dart';
 import 'package:app/domain/repositories/i_tag_editor_repository.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
@@ -13,27 +15,52 @@ import 'package:uuid/uuid.dart';
 /// Applies tag writes / moves from a dry-run [PreviewResult] and enqueues undo jobs.
 @injectable
 class ApplyOrganizationUseCase {
-  ApplyOrganizationUseCase(this._tagEditor, this._jobQueue)
-    : _uuid = const Uuid();
+  ApplyOrganizationUseCase(
+    this._tagEditor,
+    this._jobQueue,
+    this._library,
+    this._journal,
+  ) : _uuid = const Uuid();
 
   ApplyOrganizationUseCase.forTesting(
     this._tagEditor,
     this._jobQueue, {
+    this._library,
+    this._journal,
     Uuid? uuid,
   }) : _uuid = uuid ?? const Uuid();
 
   final ITagEditorRepository _tagEditor;
   final IJobQueueRepository _jobQueue;
+  final IMusicLibraryRepository? _library;
+  final FileOperationJournal? _journal;
   final Uuid _uuid;
 
   AppTask<ApplyOrganizationResult> call({required PreviewResult preview}) {
     return TaskEither(() async {
+      final conflict = checkOrganizationDestinations(preview.changes);
+      if (conflict != null) return Left(conflict);
+
       final undoJobIds = <String>[];
       var applied = 0;
 
       for (final change in preview.changes) {
         if (!change.willChange) {
           continue;
+        }
+
+        final library = _library;
+        Song? indexed;
+        if (library != null) {
+          final lookup = await library.getSongById(change.songId).run();
+          final failure = lookup.fold<AppFailure?>((f) => f, (_) => null);
+          if (failure != null) return Left(failure);
+          indexed = lookup.fold((_) => null, (song) => song);
+          if (indexed?.filePath != change.currentPath) {
+            return const Left(
+              ConflictFailure('Library path changed since preview'),
+            );
+          }
         }
 
         final beforeRead = await _tagEditor.readTags(change.currentPath).run();
@@ -56,7 +83,26 @@ class ApplyOrganizationUseCase {
           );
         }
 
-        TagWriteRequest? writtenTags;
+        final operationId = _uuid.v4();
+        try {
+          await _journal?.prepare(operationId, {
+            'operation': 'organization',
+            'songId': change.songId,
+            'beforePath': change.currentPath,
+            'afterPath': change.proposedPath,
+            'beforeTagsJson': UndoPayload.tagsToJson(_songTagsMap(beforeSong)),
+          });
+          await _journal?.advance(operationId, FileOperationPhase.executing);
+        } catch (error) {
+          return Left(
+            InfrastructureFailure(
+              'Could not persist file operation intent',
+              cause: error,
+            ),
+          );
+        }
+
+        Song? writtenTags;
         if (change.tagChanges != null) {
           final writeResult = await _tagEditor
               .writeTags(change.tagChanges!)
@@ -65,7 +111,7 @@ class ApplyOrganizationUseCase {
           if (writeFailure != null) {
             return Left(writeFailure);
           }
-          writtenTags = change.tagChanges;
+          writtenTags = writeResult.fold((_) => null, (song) => song);
         }
 
         var afterPath = change.currentPath;
@@ -83,6 +129,20 @@ class ApplyOrganizationUseCase {
           afterPath = change.proposedPath;
         }
 
+        try {
+          await _journal?.advance(
+            operationId,
+            FileOperationPhase.fileCommitted,
+          );
+        } catch (error) {
+          return Left(
+            InfrastructureFailure(
+              'Could not record completed file changes',
+              cause: error,
+            ),
+          );
+        }
+
         final operation = _resolveOperation(
           pathChanged: change.willRenameOrMove,
           currentPath: change.currentPath,
@@ -98,12 +158,12 @@ class ApplyOrganizationUseCase {
           afterTagsJson: UndoPayload.tagsToJson(
             writtenTags == null
                 ? _songTagsMap(beforeSong)
-                : _requestTagsMap(writtenTags),
+                : _songTagsMap(writtenTags),
           ),
         );
 
         final job = Job(
-          id: _uuid.v4(),
+          id: operationId,
           type: JobType.undo,
           // Paused until the user explicitly triggers Undo in the Operations UI.
           status: JobStatus.paused,
@@ -114,6 +174,37 @@ class ApplyOrganizationUseCase {
         final enqueueFailure = enqueue.fold((f) => f, (_) => null);
         if (enqueueFailure != null) {
           return Left(enqueueFailure);
+        }
+        if (library != null && indexed != null) {
+          final refreshed = writtenTags;
+          var updated = indexed.copyWith(filePath: afterPath);
+          if (refreshed != null) {
+            updated = updated.copyWith(
+              title: refreshed.title,
+              artistName: refreshed.artistName,
+              albumTitle: refreshed.albumTitle,
+              year: refreshed.year,
+              trackNumber: refreshed.trackNumber,
+              genre: refreshed.genre,
+            );
+          }
+          final saved = await library.upsertSong(updated).run();
+          final saveFailure = saved.fold<AppFailure?>((f) => f, (_) => null);
+          if (saveFailure != null) return Left(saveFailure);
+        }
+        try {
+          await _journal?.advance(
+            operationId,
+            FileOperationPhase.databaseCommitted,
+          );
+          await _journal?.advance(operationId, FileOperationPhase.completed);
+        } catch (error) {
+          return Left(
+            InfrastructureFailure(
+              'Could not finalize file operation journal',
+              cause: error,
+            ),
+          );
         }
         undoJobIds.add(job.id);
         applied++;
@@ -159,17 +250,6 @@ class ApplyOrganizationUseCase {
       'year': song.year?.toString(),
       'trackNumber': song.trackNumber?.toString(),
       'genre': song.genre,
-    };
-  }
-
-  Map<String, String?> _requestTagsMap(TagWriteRequest request) {
-    return {
-      'title': request.title,
-      'artistName': request.artistName,
-      'albumTitle': request.albumTitle,
-      'year': request.year?.toString(),
-      'trackNumber': request.trackNumber?.toString(),
-      'genre': request.genre,
     };
   }
 }
