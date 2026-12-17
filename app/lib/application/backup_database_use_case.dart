@@ -32,8 +32,12 @@ class BackupDatabaseUseCase {
         final destFile = File(dest);
         final absolute = p.normalize(p.absolute(dest));
         final live = p.normalize(p.absolute(AppDatabase.databaseFilePath));
-        if ([live, '$live-wal', '$live-shm', '$live-journal']
-            .any((path) => p.equals(path, absolute))) {
+        if ([
+          live,
+          '$live-wal',
+          '$live-shm',
+          '$live-journal',
+        ].any((path) => p.equals(path, absolute))) {
           return const Left(
             ValidationFailure('Backup destination is a live database path'),
           );
@@ -42,7 +46,9 @@ class BackupDatabaseUseCase {
         if (await FileSystemEntity.type(dest, followLinks: false) !=
             FileSystemEntityType.notFound) {
           return const Left(
-            ConflictFailure('Backup destination already exists; choose a new path'),
+            ConflictFailure(
+              'Backup destination already exists; choose a new path',
+            ),
           );
         }
         await destFile.parent.create(recursive: true);
@@ -60,10 +66,7 @@ class BackupDatabaseUseCase {
           return Left(error);
         }
         return Left(
-          InfrastructureFailure(
-            'Database backup failed',
-            cause: error,
-          ),
+          InfrastructureFailure('Database backup failed', cause: error),
         );
       }
     });

@@ -49,6 +49,17 @@ class ResolveDuplicatesUseCase {
         );
       }
 
+      final ids = group.members.map((member) => member.songId).toSet();
+      if (ids.length < 2 ||
+          ids.length != group.members.length ||
+          !ids.contains(keepSongId)) {
+        return const Left(ValidationFailure('Choose a valid member to keep'));
+      }
+      final retained = await _library.getSongById(keepSongId).run();
+      final retainedFailure = retained.fold<AppFailure?>((f) => f, (_) => null);
+      if (retainedFailure != null) {
+        return Left(retainedFailure);
+      }
       var enqueued = 0;
       for (final member in group.members) {
         if (member.songId == keepSongId) {
@@ -98,23 +109,13 @@ class ResolveDuplicatesUseCase {
     });
   }
 
-  /// Accept system recommendations for every loaded group.
+  /// Automated quarantine is intentionally unavailable until each member
+  /// is independently verified against the retained file.
   AppTask<int> autoResolveAll(List<DuplicateGroup> groups) {
-    return TaskEither(() async {
-      var total = 0;
-      for (final group in groups) {
-        final keep = group.recommendedSongId;
-        if (keep == null || keep.isEmpty) {
-          continue;
-        }
-        final result = await resolveGroup(group: group, keepSongId: keep).run();
-        final failure = result.fold<AppFailure?>((f) => f, (_) => null);
-        if (failure != null) {
-          return Left(failure);
-        }
-        total += result.getOrElse((l) => throw StateError(l.message));
-      }
-      return Right(total);
-    });
+    return TaskEither.left(
+      const ValidationFailure(
+        'Automatic quarantine is disabled; review duplicate candidates individually',
+      ),
+    );
   }
 }

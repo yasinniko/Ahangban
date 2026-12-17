@@ -14,9 +14,8 @@ import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:uuid/uuid.dart';
 
-typedef FingerprintFn = Future<AcousticFingerprintResult> Function({
-  required String path,
-});
+typedef FingerprintFn =
+    Future<AcousticFingerprintResult> Function({required String path});
 
 /// Orchestrates fingerprinting + provider search + match policy.
 @injectable
@@ -27,8 +26,8 @@ class EnrichMetadataUseCase {
     this._jobQueue,
     this._logger,
     this._cleaner,
-  )   : _fingerprintFn = generateAcousticFingerprint,
-        _policy = MetadataEnrichmentPolicy();
+  ) : _fingerprintFn = generateAcousticFingerprint,
+      _policy = MetadataEnrichmentPolicy();
 
   EnrichMetadataUseCase.forTesting(
     this._library,
@@ -38,8 +37,8 @@ class EnrichMetadataUseCase {
     this._fingerprintFn, {
     MetadataCleaningService? cleaner,
     MetadataEnrichmentPolicy? policy,
-  })  : _cleaner = cleaner ?? MetadataCleaningService(),
-        _policy = policy ?? MetadataEnrichmentPolicy();
+  }) : _cleaner = cleaner ?? MetadataCleaningService(),
+       _policy = policy ?? MetadataEnrichmentPolicy();
 
   final IMusicLibraryRepository _library;
   final MetadataPluginRegistry _plugins;
@@ -78,8 +77,12 @@ class EnrichMetadataUseCase {
           title: queryInfo.cleanedTitle ?? song.title,
           artistName: queryInfo.cleanedArtist,
           filePath: song.filePath,
-          fingerprint: fp?.fingerprint,
-          durationSecs: fp?.durationSecs.round(),
+          // The bundled chromaprint_lite is not AcoustID compatible.
+          // Keep metadata search available without submitting a pseudo-fingerprint.
+          fingerprint: fp?.algorithm == 'chromaprint' ? fp?.fingerprint : null,
+          durationSecs: fp?.algorithm == 'chromaprint'
+              ? fp?.durationSecs.round()
+              : null,
         );
 
         final candidates = <MetadataCandidate>[];

@@ -13,10 +13,8 @@ import 'package:uuid/uuid.dart';
 /// Applies tag writes / moves from a dry-run [PreviewResult] and enqueues undo jobs.
 @injectable
 class ApplyOrganizationUseCase {
-  ApplyOrganizationUseCase(
-    this._tagEditor,
-    this._jobQueue,
-  ) : _uuid = const Uuid();
+  ApplyOrganizationUseCase(this._tagEditor, this._jobQueue)
+    : _uuid = const Uuid();
 
   ApplyOrganizationUseCase.forTesting(
     this._tagEditor,
@@ -28,9 +26,7 @@ class ApplyOrganizationUseCase {
   final IJobQueueRepository _jobQueue;
   final Uuid _uuid;
 
-  AppTask<ApplyOrganizationResult> call({
-    required PreviewResult preview,
-  }) {
+  AppTask<ApplyOrganizationResult> call({required PreviewResult preview}) {
     return TaskEither(() async {
       final undoJobIds = <String>[];
       var applied = 0;
@@ -40,14 +36,31 @@ class ApplyOrganizationUseCase {
           continue;
         }
 
-        Song? beforeSong;
         final beforeRead = await _tagEditor.readTags(change.currentPath).run();
-        beforeSong = beforeRead.fold((_) => null, (s) => s);
+        final beforeFailure = beforeRead.fold<AppFailure?>(
+          (f) => f,
+          (_) => null,
+        );
+        if (beforeFailure != null) {
+          return Left(beforeFailure);
+        }
+        final beforeSong = beforeRead.getOrElse(
+          (f) => throw StateError(f.message),
+        );
+        final tags = change.tagChanges;
+        if (tags != null &&
+            (tags.filePath != change.currentPath ||
+                tags.songId != change.songId)) {
+          return const Left(
+            ValidationFailure('Tag request does not match preview'),
+          );
+        }
 
         TagWriteRequest? writtenTags;
         if (change.tagChanges != null) {
-          final writeResult =
-              await _tagEditor.writeTags(change.tagChanges!).run();
+          final writeResult = await _tagEditor
+              .writeTags(change.tagChanges!)
+              .run();
           final writeFailure = writeResult.fold((f) => f, (_) => null);
           if (writeFailure != null) {
             return Left(writeFailure);
@@ -107,10 +120,7 @@ class ApplyOrganizationUseCase {
       }
 
       return Right(
-        ApplyOrganizationResult(
-          appliedCount: applied,
-          undoJobIds: undoJobIds,
-        ),
+        ApplyOrganizationResult(appliedCount: applied, undoJobIds: undoJobIds),
       );
     });
   }
