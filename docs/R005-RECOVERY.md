@@ -1,0 +1,7 @@
+# R005 recovery contract
+
+At startup, a SQLite transaction advances entries from databaseCommitted to completed. Existing callers set databaseCommitted after their database writes. A restart can repeat the scan without advancing an entry twice. The recovery uses the stored phase marker and performs no filesystem I/O.
+
+Entries in prepared, executing, and fileCommitted still require inspection. The marker does not independently verify current file identity or contents, repair the library index, or complete a job-queue record. [R004 inspection procedure](R004-FILE-RECOVERY.md)
+
+This checkpoint has no cross-volume or sidecar transfer changes. Hardware power interruption and forced process termination have not been tested for this checkpoint.

@@ -1,5 +1,9 @@
 # Changelog
 
+## R005 recovery checkpoint
+
+- Finalize recorded database-committed file operations on startup. Earlier phases remain available for manual review.
+
 ## R003 integration preview
 
 - Integrated R001 and R002 onto the UI integration baseline. Kept Flutter Rust Bridge at 2.12.0 and retained the existing asynchronous inspection interfaces.
