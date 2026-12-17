@@ -21,7 +21,11 @@ Offline-first desktop music library manager (Flutter + Rust via flutter_rust_bri
 - Build Linux release: `./scripts/build_linux.sh`
 
 ## Status
-Status: Early development
+Pre-release. See [architecture](ARCHITECTURE.md), [release builds](RELEASE.md), and the [R001 audit](docs/R001-AUDIT.md).
 
 ## License
 License: not yet chosen.
+
+## Privacy
+
+Library indexing uses local files. Optional online metadata lookups send search queries to configured providers. The bundled experimental fingerprint is unsuitable for AcoustID.

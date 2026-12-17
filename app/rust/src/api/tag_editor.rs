@@ -90,8 +90,12 @@ fn write_tags_atomic_inner(path: &str, tags: &AudioTags) -> Result<(), String> {
     fs::copy(dest, &tmp).map_err(|e| format!("temp copy failed: {e}"))?;
 
     // 2) Write tags onto temp (or sidecar for non-mp3)
-    if is_mp3(&tmp) {
-        write_id3(&tmp, tags)?;
+    if is_mp3(dest) {
+        // The temporary file ends in .tmp, not .mp3. Detect the original format.
+        if let Err(error) = write_id3(&tmp, tags) {
+            let _ = fs::remove_file(&tmp);
+            return Err(error);
+        }
     } else {
         let sidecar_tmp = PathBuf::from(format!(
             "{}.musesync.tags.json.tmp",
@@ -228,4 +232,33 @@ fn ensure_readable(path: &Path) -> Result<(), String> {
     let mut buf = [0u8; 1];
     let _ = f.read(&mut buf);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mp3_tag_write_updates_id3_not_sidecar() {
+        let nonce = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let dir = std::env::temp_dir().join(format!("ahangban-id3-{}-{nonce}", std::process::id()));
+        fs::create_dir(&dir).unwrap();
+        let path = dir.join("track.MP3");
+        // Empty ID3v2.4 header plus a synthetic MPEG frame header. No copyrighted audio.
+        fs::write(&path, b"ID3\x04\x00\x00\x00\x00\x00\x00\xff\xfb\x90\x64").unwrap();
+        let tags = AudioTags {
+            title: Some("Updated title".into()),
+            ..AudioTags::default()
+        };
+        let result = write_tags_atomic_inner(path.to_str().unwrap(), &tags);
+        let actual = read_id3(&path);
+        let sidecar_exists = sidecar_path(&path).exists();
+        fs::remove_dir_all(&dir).unwrap();
+        result.unwrap();
+        assert_eq!(actual.unwrap().title.as_deref(), Some("Updated title"));
+        assert!(!sidecar_exists);
+    }
 }
