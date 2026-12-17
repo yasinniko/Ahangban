@@ -4,6 +4,7 @@ import 'package:app/presentation/providers/settings_providers.dart';
 import 'package:app/router/app_router.dart';
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 /// Root application widget.
@@ -27,7 +28,12 @@ class MuseSyncApp extends ConsumerWidget {
               ? null
               : Locale(localePreference),
           supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: const [AppLocalizationsDelegate()],
+          localizationsDelegates: const [
+            AppLocalizationsDelegate(),
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
           themeMode: themeMode,
           theme: buildMuseSyncTheme(
             brightness: Brightness.light,

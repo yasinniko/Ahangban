@@ -1,6 +1,7 @@
 import 'package:app/domain/entities/app_settings.dart';
 import 'package:app/presentation/localization/app_localizations.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -20,7 +21,12 @@ void main() {
         const MaterialApp(
           locale: Locale('fa'),
           supportedLocales: [Locale('en'), Locale('fa')],
-          localizationsDelegates: [AppLocalizationsDelegate()],
+          localizationsDelegates: [
+            AppLocalizationsDelegate(),
+            GlobalMaterialLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+          ],
           home: _LocalizedProbe(),
         ),
       );
