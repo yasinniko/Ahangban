@@ -14,3 +14,13 @@ R004 continues R003 at 4868de3. Eight workstreams used isolated worktrees. Accep
 | Packages | The workflow installs preview packages against an isolated version-1 SQLite profile and verifies the sentinel after migration. | Actual R003 binary-in-place upgrade, dependency and patent obligations review for supported targets, and owner-approved release. |
 
 The branch is a preview. An independent audit and owner approval remain required for the official release.
+
+## Validation and preview artifacts
+
+Build commit: `c050816d8cea1468f176522d3a4c10e051b3e161`. Flutter analysis passed. Windows 2022 and Ubuntu 24.04 each passed 139 Flutter tests with one existing skip, 22 Rust tests, the native FFI suite, release builds, and installation smoke checks. Both installed applications preserved the migration fixture sentinel when upgrading its SQLite schema from 1 to 7. [CI run](https://github.com/yasinniko/Ahangban/actions/runs/50166593033)
+
+| File | Recomputed SHA-256 |
+| --- | --- |
+| Linux DEB | d09b4ac25f210b830be9ae79144531b201171c08490692b2e674bbf0282390e4 |
+| Windows Portable | c48e99039c2e5c70f3cb8d6903c5eaa3576e4d5e0ef09301e25ea6f0e12e7d42 |
+| Windows Installer | 9cf675b2800f8d22fec7ac55b67e3b8d1b188e0e31ceede1964791c26d3dcfea |
