@@ -37,16 +37,14 @@ class _FakeJobs implements IJobQueueRepository {
   }
 
   @override
-  AppTask<Job> getById(String jobId) =>
-      TaskEither.left(NotFoundFailure(jobId));
+  AppTask<Job> getById(String jobId) => TaskEither.left(NotFoundFailure(jobId));
 
   @override
   AppTask<List<Job>> listJobs({
     JobStatus? status,
     int limit = 100,
     int offset = 0,
-  }) =>
-      TaskEither.right(jobs);
+  }) => TaskEither.right(jobs);
 
   @override
   Stream<List<Job>> watchJobs({JobStatus? status}) => Stream.value(jobs);
@@ -91,12 +89,20 @@ class _FakeLibrary implements IMusicLibraryRepository {
   AppTask<Song> upsertSong(Song song) => TaskEither.right(song);
 
   @override
-  AppTask<Song?> findSongByFilePath(String filePath) =>
-      TaskEither.right(null);
+  AppTask<Song?> findSongByFilePath(String filePath) => TaskEither.right(null);
 
   @override
   AppTask<List<Song>> listSongs({int limit = 100, int offset = 0}) =>
       TaskEither.right(songs.values.toList());
+
+  @override
+  AppTask<List<Song>> searchSongs({
+    String query = '',
+    String? genre,
+    int? year,
+    int limit = 100,
+    int offset = 0,
+  }) => listSongs(limit: limit, offset: offset);
 
   @override
   Stream<List<Song>> watchSongs({int limit = 500}) =>
@@ -118,18 +124,15 @@ class _FakeLibrary implements IMusicLibraryRepository {
   AppTask<Artist> getArtistById(String id) => _stub;
 
   @override
-  AppTask<List<Artist>> listArtists({int limit = 100, int offset = 0}) =>
-      _stub;
+  AppTask<List<Artist>> listArtists({int limit = 100, int offset = 0}) => _stub;
 
   @override
   AppTask<AcousticFingerprint> upsertFingerprint(
     AcousticFingerprint fingerprint,
-  ) =>
-      _stub;
+  ) => _stub;
 
   @override
-  AppTask<AcousticFingerprint?> findFingerprintBySongId(String songId) =>
-      _stub;
+  AppTask<AcousticFingerprint?> findFingerprintBySongId(String songId) => _stub;
 }
 
 class _FakeIntegrity implements IIntegrityRepository {
@@ -154,8 +157,7 @@ class _FakeIntegrity implements IIntegrityRepository {
   AppTask<List<AudioAnalysis>> listAnalyses({
     int limit = 500,
     int offset = 0,
-  }) =>
-      _stub;
+  }) => _stub;
 
   @override
   AppTask<DuplicateGroup> upsertDuplicateGroup(DuplicateGroup group) => _stub;
@@ -171,8 +173,7 @@ class _FakeIntegrity implements IIntegrityRepository {
   AppTask<DuplicateGroup> updateRecommendedKeep({
     required String groupId,
     required String keepSongId,
-  }) =>
-      _stub;
+  }) => _stub;
 
   @override
   AppTask<CorruptedFileLog> logCorruption(CorruptedFileLog log) => _stub;
@@ -181,8 +182,7 @@ class _FakeIntegrity implements IIntegrityRepository {
   AppTask<List<CorruptedFileLog>> listCorruptedFiles({
     int limit = 5000,
     bool includeIgnored = false,
-  }) =>
-      _stub;
+  }) => _stub;
 
   @override
   AppTask<Unit> ignoreCorruptedFile(String id) => TaskEither.right(unit);
@@ -222,8 +222,9 @@ void main() {
         createdAt: DateTime.utc(2026, 8, 7),
       );
 
-      final result =
-          await useCase.resolveGroup(group: group, keepSongId: 'a').run();
+      final result = await useCase
+          .resolveGroup(group: group, keepSongId: 'a')
+          .run();
       expect(result.isRight(), isTrue);
       expect(result.getOrElse((l) => throw StateError(l.message)), 1);
       expect(jobs.jobs, hasLength(1));

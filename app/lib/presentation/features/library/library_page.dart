@@ -199,6 +199,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
               onSubmitted: (_) => controller.search(
                 query: _queryController.text,
                 year: int.tryParse(_yearController.text),
+                clearYear: _yearController.text.isEmpty,
               ),
               decoration: const InputDecoration(
                 labelText: 'Year',
@@ -221,6 +222,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                 query: _queryController.text,
                 genre: genre,
                 year: int.tryParse(_yearController.text),
+                clearYear: _yearController.text.isEmpty,
               ),
             ),
           TextButton.icon(

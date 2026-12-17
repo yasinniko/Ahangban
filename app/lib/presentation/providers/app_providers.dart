@@ -275,13 +275,17 @@ class LibrarySearchController extends Notifier<LibraryPageState> {
     String? genre,
     int? year,
     bool clear = false,
+    bool clearGenre = false,
+    bool clearYear = false,
   }) async {
     final generation = ++_generation;
     state = state.copyWith(
       songs: const [],
       query: clear ? '' : (query ?? state.query),
-      genre: clear ? null : (genre ?? state.genre),
-      year: clear ? null : (year ?? state.year),
+      genre: clear || clearGenre ? null : (genre ?? state.genre),
+      year: clear || clearYear ? null : (year ?? state.year),
+      clearGenre: clear || clearGenre,
+      clearYear: clear || clearYear,
       isLoading: false,
       hasMore: true,
       clearError: true,
@@ -289,7 +293,10 @@ class LibrarySearchController extends Notifier<LibraryPageState> {
     await _loadInitial(generation);
   }
 
-  Future<void> loadInitial() => _loadInitial(++_generation);
+  Future<void> loadInitial() {
+    if (state.isLoading) return Future.value();
+    return _loadInitial(++_generation);
+  }
 
   Future<void> _loadInitial(int generation) async {
     if (state.isLoading) return;
@@ -571,6 +578,7 @@ class ScanController extends Notifier<ScanState> {
 
         state = state.copyWith(isScanning: false, isCancelling: false);
         ref.invalidate(libraryPagingProvider);
+        ref.read(librarySearchProvider.notifier).search();
         ref.invalidate(songsStreamProvider);
       },
     );

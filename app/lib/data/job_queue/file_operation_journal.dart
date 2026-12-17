@@ -99,6 +99,11 @@ class FileOperationJournal {
         path,
       if (details['afterPath'] case final String path when path.isNotEmpty)
         path,
+      if (details['sourcePath'] case final String path when path.isNotEmpty)
+        path,
+      if (details['destinationPath'] case final String path
+          when path.isNotEmpty)
+        path,
     };
     for (final path in uniquePaths) {
       final kind = await FileSystemEntity.type(path, followLinks: false);

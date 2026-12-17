@@ -7,6 +7,36 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 void main() {
+  test(
+    'quarantine inspection observes source and destination aliases',
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'ahangban-quarantine-',
+      );
+      addTearDown(() => root.delete(recursive: true));
+      final db = AppDatabase.forTesting(NativeDatabase.memory());
+      addTearDown(db.close);
+      final source = File(p.join(root.path, 'source'))
+        ..writeAsStringSync('source');
+      final destination = File(p.join(root.path, 'destination'))
+        ..writeAsStringSync('destination');
+      final journal = FileOperationJournal(db);
+      await journal.prepare('quarantine', {
+        'sourcePath': source.path,
+        'destinationPath': destination.path,
+      });
+      final inspection = await journal.inspect('quarantine');
+      expect(inspection.paths.map((path) => path.path), [
+        source.path,
+        destination.path,
+      ]);
+      expect(inspection.paths.every((path) => path.sha256Hex != null), isTrue);
+      expect(
+        inspection.paths.first.sha256Hex,
+        isNot(inspection.paths.last.sha256Hex),
+      );
+    },
+  );
   test('inspection preserves both files and journal phase', () async {
     final root = await Directory.systemTemp.createTemp('ahangban-inspect-');
     addTearDown(() => root.delete(recursive: true));

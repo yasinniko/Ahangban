@@ -82,10 +82,10 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
         ..where((t) {
           final textMatch = normalized.isEmpty
               ? const Constant(true)
-              : t.title.like(pattern, escape: '\\') |
-                    t.artistName.like(pattern, escape: '\\') |
-                    t.albumTitle.like(pattern, escape: '\\') |
-                    t.filePath.like(pattern, escape: '\\');
+              : t.title.like(pattern, escapeChar: '\\') |
+                    t.artistName.like(pattern, escapeChar: '\\') |
+                    t.albumTitle.like(pattern, escapeChar: '\\') |
+                    t.filePath.like(pattern, escapeChar: '\\');
           final genreMatch = genre == null || genre.isEmpty
               ? const Constant(true)
               : t.genre.equals(genre);
