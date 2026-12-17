@@ -139,12 +139,18 @@ class LibraryPageState {
     this.isLoading = false,
     this.hasMore = true,
     this.errorMessage,
+    this.query = '',
+    this.genre,
+    this.year,
   });
 
   final List<Song> songs;
   final bool isLoading;
   final bool hasMore;
   final String? errorMessage;
+  final String query;
+  final String? genre;
+  final int? year;
 
   LibraryPageState copyWith({
     List<Song>? songs,
@@ -152,12 +158,21 @@ class LibraryPageState {
     bool? hasMore,
     String? errorMessage,
     bool clearError = false,
+    String? query,
+    String? genre,
+    int? year,
+    bool clearGenre = false,
+    bool clearQuery = false,
+    bool clearYear = false,
   }) {
     return LibraryPageState(
       songs: songs ?? this.songs,
       isLoading: isLoading ?? this.isLoading,
       hasMore: hasMore ?? this.hasMore,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      query: clearQuery ? '' : (query ?? this.query),
+      genre: clearGenre ? null : (genre ?? this.genre),
+      year: clearYear ? null : (year ?? this.year),
     );
   }
 }
@@ -190,7 +205,13 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
     state = state.copyWith(isLoading: true, clearError: true);
     final result = await ref
         .read(musicLibraryRepositoryProvider)
-        .listSongs(limit: pageSize, offset: 0)
+        .searchSongs(
+          query: state.query,
+          genre: state.genre,
+          year: state.year,
+          limit: pageSize,
+          offset: 0,
+        )
         .run();
     result.match(
       (failure) {
@@ -219,7 +240,13 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
     state = state.copyWith(isLoading: true, clearError: true);
     final result = await ref
         .read(musicLibraryRepositoryProvider)
-        .listSongs(limit: pageSize, offset: state.songs.length)
+        .searchSongs(
+          query: state.query,
+          genre: state.genre,
+          year: state.year,
+          limit: pageSize,
+          offset: state.songs.length,
+        )
         .run();
     result.match(
       (failure) {
@@ -239,6 +266,25 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
         );
       },
     );
+  }
+
+  Future<void> search({
+    String? query,
+    String? genre,
+    int? year,
+    bool clear = false,
+  }) async {
+    state = state.copyWith(
+      songs: const [],
+      query: query ?? state.query,
+      genre: genre,
+      year: year,
+      clearGenre: genre == null,
+      clearQuery: clear,
+      clearYear: clear,
+      hasMore: true,
+    );
+    await loadInitial();
   }
 }
 

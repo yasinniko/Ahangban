@@ -14,6 +14,8 @@ class LibraryPage extends ConsumerStatefulWidget {
 class _LibraryPageState extends ConsumerState<LibraryPage> {
   final _controller = ScrollController();
   final _pathController = TextEditingController();
+  final _queryController = TextEditingController();
+  final _yearController = TextEditingController();
 
   @override
   void initState() {
@@ -30,6 +32,8 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
       ..removeListener(_onScroll)
       ..dispose();
     _pathController.dispose();
+    _queryController.dispose();
+    _yearController.dispose();
     super.dispose();
   }
 
@@ -151,39 +155,139 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 
   Widget _buildLibraryContent(LibraryPageState page, List<dynamic> songs) {
-    if (songs.isEmpty && page.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    final controller = ref.read(libraryPagingProvider.notifier);
+    final genres =
+        songs
+            .map((song) => song.genre as String?)
+            .whereType<String>()
+            .where((genre) => genre.isNotEmpty)
+            .toSet()
+            .toList()
+          ..sort();
 
-    if (songs.isEmpty) {
-      return Center(
-        child: Text(
-          page.errorMessage ??
-              'Library is empty. Completed audio parse jobs will appear here.',
-          textAlign: TextAlign.center,
-        ),
+    // Keep filters beside the virtualized list so the search always goes
+    // through the repository's paged query instead of filtering loaded rows.
+    final filters = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          SizedBox(
+            width: 280,
+            child: TextField(
+              key: const Key('librarySearchField'),
+              controller: _queryController,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (_) =>
+                  controller.search(query: _queryController.text),
+              decoration: const InputDecoration(
+                labelText: 'Search title, artist, album, or path',
+                prefixIcon: Icon(Icons.search),
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 110,
+            child: TextField(
+              key: const Key('libraryYearField'),
+              controller: _yearController,
+              keyboardType: TextInputType.number,
+              onSubmitted: (_) => controller.search(
+                query: _queryController.text,
+                year: int.tryParse(_yearController.text),
+              ),
+              decoration: const InputDecoration(
+                labelText: 'Year',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ),
+          if (genres.isNotEmpty)
+            DropdownButton<String>(
+              value: page.genre,
+              hint: const Text('Genre'),
+              items: genres
+                  .map(
+                    (genre) =>
+                        DropdownMenuItem(value: genre, child: Text(genre)),
+                  )
+                  .toList(),
+              onChanged: (genre) => controller.search(
+                query: _queryController.text,
+                genre: genre,
+                year: int.tryParse(_yearController.text),
+              ),
+            ),
+          TextButton.icon(
+            onPressed: () {
+              _queryController.clear();
+              _yearController.clear();
+              controller.search(clear: true);
+            },
+            icon: const Icon(Icons.clear),
+            label: const Text('Clear'),
+          ),
+        ],
+      ),
+    );
+
+    if (songs.isEmpty && page.isLoading) {
+      return Column(
+        children: [
+          filters,
+          const Expanded(child: Center(child: CircularProgressIndicator())),
+        ],
       );
     }
 
-    return ListView.builder(
-      controller: _controller,
-      itemCount: songs.length + (page.hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= songs.length) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
+    if (songs.isEmpty) {
+      return Column(
+        children: [
+          filters,
+          Expanded(
+            child: Center(
+              child: Text(
+                page.errorMessage ??
+                    'Library is empty. Completed audio parse jobs will appear here.',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
-        final song = songs[index];
-        return ListTile(
-          leading: const Icon(Icons.audiotrack),
-          title: Text(song.title),
-          subtitle: Text(song.filePath),
-          dense: true,
-        );
-      },
+    return Column(
+      children: [
+        filters,
+        Expanded(
+          child: ListView.builder(
+            controller: _controller,
+            itemCount: songs.length + (page.hasMore ? 1 : 0),
+            itemBuilder: (context, index) {
+              if (index >= songs.length) {
+                return const Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Center(child: CircularProgressIndicator()),
+                );
+              }
+
+              final song = songs[index];
+              return ListTile(
+                leading: const Icon(Icons.audiotrack),
+                title: Text(song.title),
+                subtitle: Text(song.filePath),
+                dense: true,
+              );
+            },
+          ),
+        ),
+      ],
     );
   }
 }

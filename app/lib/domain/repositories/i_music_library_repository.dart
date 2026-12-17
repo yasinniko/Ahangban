@@ -11,6 +11,16 @@ abstract class IMusicLibraryRepository {
   AppTask<Song?> findSongByFilePath(String filePath);
   AppTask<List<Song>> listSongs({int limit = 100, int offset = 0});
 
+  /// Searches the persistent library page-by-page. Implementations should
+  /// apply filters in the database; the default keeps older adapters usable.
+  AppTask<List<Song>> searchSongs({
+    String query = '',
+    String? genre,
+    int? year,
+    int limit = 100,
+    int offset = 0,
+  }) => listSongs(limit: limit, offset: offset);
+
   /// Live song list updates for UI (bounded for memory safety).
   Stream<List<Song>> watchSongs({int limit = 500});
 
@@ -22,6 +32,8 @@ abstract class IMusicLibraryRepository {
   AppTask<Artist> getArtistById(String id);
   AppTask<List<Artist>> listArtists({int limit = 100, int offset = 0});
 
-  AppTask<AcousticFingerprint> upsertFingerprint(AcousticFingerprint fingerprint);
+  AppTask<AcousticFingerprint> upsertFingerprint(
+    AcousticFingerprint fingerprint,
+  );
   AppTask<AcousticFingerprint?> findFingerprintBySongId(String songId);
 }

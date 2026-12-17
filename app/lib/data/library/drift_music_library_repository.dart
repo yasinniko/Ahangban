@@ -19,59 +19,82 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
 
   @override
   AppTask<Song> upsertSong(Song song) {
-    return TaskEither.tryCatch(
-      () async {
-        await _db
-            .into(_db.songRecords)
-            .insertOnConflictUpdate(_toCompanion(song));
-        _logger.debug('Song upserted: ${song.id}');
-        return song;
-      },
-      _mapError,
-    );
+    return TaskEither.tryCatch(() async {
+      await _db
+          .into(_db.songRecords)
+          .insertOnConflictUpdate(_toCompanion(song));
+      _logger.debug('Song upserted: ${song.id}');
+      return song;
+    }, _mapError);
   }
 
   @override
   AppTask<Song> getSongById(String id) {
-    return TaskEither.tryCatch(
-      () async {
-        final row = await (_db.select(_db.songRecords)
-              ..where((t) => t.id.equals(id)))
-            .getSingleOrNull();
-        if (row == null) {
-          throw NotFoundFailure('Song not found: $id');
-        }
-        return _toDomain(row);
-      },
-      _mapError,
-    );
+    return TaskEither.tryCatch(() async {
+      final row = await (_db.select(
+        _db.songRecords,
+      )..where((t) => t.id.equals(id))).getSingleOrNull();
+      if (row == null) {
+        throw NotFoundFailure('Song not found: $id');
+      }
+      return _toDomain(row);
+    }, _mapError);
   }
 
   @override
   AppTask<Song?> findSongByFilePath(String filePath) {
-    return TaskEither.tryCatch(
-      () async {
-        final row = await (_db.select(_db.songRecords)
-              ..where((t) => t.filePath.equals(filePath)))
-            .getSingleOrNull();
-        return row == null ? null : _toDomain(row);
-      },
-      _mapError,
-    );
+    return TaskEither.tryCatch(() async {
+      final row = await (_db.select(
+        _db.songRecords,
+      )..where((t) => t.filePath.equals(filePath))).getSingleOrNull();
+      return row == null ? null : _toDomain(row);
+    }, _mapError);
   }
 
   @override
   AppTask<List<Song>> listSongs({int limit = 100, int offset = 0}) {
-    return TaskEither.tryCatch(
-      () async {
-        final rows = await (_db.select(_db.songRecords)
-              ..orderBy([(t) => OrderingTerm.asc(t.title)])
-              ..limit(limit, offset: offset))
-            .get();
-        return rows.map(_toDomain).toList(growable: false);
-      },
-      _mapError,
-    );
+    return TaskEither.tryCatch(() async {
+      final rows =
+          await (_db.select(_db.songRecords)
+                ..orderBy([(t) => OrderingTerm.asc(t.title)])
+                ..limit(limit, offset: offset))
+              .get();
+      return rows.map(_toDomain).toList(growable: false);
+    }, _mapError);
+  }
+
+  @override
+  AppTask<List<Song>> searchSongs({
+    String query = '',
+    String? genre,
+    int? year,
+    int limit = 100,
+    int offset = 0,
+  }) {
+    return TaskEither.tryCatch(() async {
+      final normalized = query.trim();
+      final pattern = '%$normalized%';
+      final statement = _db.select(_db.songRecords)
+        ..where((t) {
+          final textMatch = normalized.isEmpty
+              ? const Constant(true)
+              : t.title.like(pattern) |
+                    t.artistName.like(pattern) |
+                    t.albumTitle.like(pattern) |
+                    t.filePath.like(pattern);
+          final genreMatch = genre == null || genre.isEmpty
+              ? const Constant(true)
+              : t.genre.equals(genre);
+          final yearMatch = year == null
+              ? const Constant(true)
+              : t.year.equals(year);
+          return textMatch & genreMatch & yearMatch;
+        })
+        ..orderBy([(t) => OrderingTerm.asc(t.title)])
+        ..limit(limit, offset: offset);
+      final rows = await statement.get();
+      return rows.map(_toDomain).toList(growable: false);
+    }, _mapError);
   }
 
   @override
@@ -85,13 +108,13 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
 
   @override
   AppTask<Album> upsertAlbum(Album album) => TaskEither.left(
-        const UnimplementedFailure('Albums persistence is Phase 4+'),
-      );
+    const UnimplementedFailure('Albums persistence is Phase 4+'),
+  );
 
   @override
   AppTask<Album> getAlbumById(String id) => TaskEither.left(
-        const UnimplementedFailure('Albums persistence is Phase 4+'),
-      );
+    const UnimplementedFailure('Albums persistence is Phase 4+'),
+  );
 
   @override
   AppTask<List<Album>> listAlbums({int limit = 100, int offset = 0}) =>
@@ -101,13 +124,13 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
 
   @override
   AppTask<Artist> upsertArtist(Artist artist) => TaskEither.left(
-        const UnimplementedFailure('Artists persistence is Phase 4+'),
-      );
+    const UnimplementedFailure('Artists persistence is Phase 4+'),
+  );
 
   @override
   AppTask<Artist> getArtistById(String id) => TaskEither.left(
-        const UnimplementedFailure('Artists persistence is Phase 4+'),
-      );
+    const UnimplementedFailure('Artists persistence is Phase 4+'),
+  );
 
   @override
   AppTask<List<Artist>> listArtists({int limit = 100, int offset = 0}) =>
@@ -118,10 +141,9 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
   @override
   AppTask<AcousticFingerprint> upsertFingerprint(
     AcousticFingerprint fingerprint,
-  ) =>
-      TaskEither.left(
-        const UnimplementedFailure('Fingerprint persistence is Phase 4+'),
-      );
+  ) => TaskEither.left(
+    const UnimplementedFailure('Fingerprint persistence is Phase 4+'),
+  );
 
   @override
   AppTask<AcousticFingerprint?> findFingerprintBySongId(String songId) =>
