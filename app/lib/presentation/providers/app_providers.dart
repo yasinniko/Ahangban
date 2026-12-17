@@ -205,13 +205,7 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
     state = state.copyWith(isLoading: true, clearError: true);
     final result = await ref
         .read(musicLibraryRepositoryProvider)
-        .searchSongs(
-          query: state.query,
-          genre: state.genre,
-          year: state.year,
-          limit: pageSize,
-          offset: 0,
-        )
+        .listSongs(limit: pageSize, offset: 0)
         .run();
     result.match(
       (failure) {
@@ -240,13 +234,7 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
     state = state.copyWith(isLoading: true, clearError: true);
     final result = await ref
         .read(musicLibraryRepositoryProvider)
-        .searchSongs(
-          query: state.query,
-          genre: state.genre,
-          year: state.year,
-          limit: pageSize,
-          offset: state.songs.length,
-        )
+        .listSongs(limit: pageSize, offset: state.songs.length)
         .run();
     result.match(
       (failure) {
@@ -267,6 +255,20 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
       },
     );
   }
+}
+
+final librarySearchProvider =
+    NotifierProvider<LibrarySearchController, LibraryPageState>(
+      LibrarySearchController.new,
+    );
+
+/// Search paging is isolated from organization/template consumers.
+class LibrarySearchController extends Notifier<LibraryPageState> {
+  static const pageSize = LibraryPagingController.pageSize;
+  int _generation = 0;
+
+  @override
+  LibraryPageState build() => const LibraryPageState();
 
   Future<void> search({
     String? query,
@@ -274,17 +276,74 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
     int? year,
     bool clear = false,
   }) async {
+    final generation = ++_generation;
     state = state.copyWith(
       songs: const [],
-      query: query ?? state.query,
-      genre: genre,
-      year: year,
-      clearGenre: genre == null,
-      clearQuery: clear,
-      clearYear: clear,
+      query: clear ? '' : (query ?? state.query),
+      genre: clear ? null : (genre ?? state.genre),
+      year: clear ? null : (year ?? state.year),
+      isLoading: false,
       hasMore: true,
+      clearError: true,
     );
-    await loadInitial();
+    await _loadInitial(generation);
+  }
+
+  Future<void> loadInitial() => _loadInitial(++_generation);
+
+  Future<void> _loadInitial(int generation) async {
+    if (state.isLoading) return;
+    state = state.copyWith(isLoading: true, clearError: true);
+    final result = await ref
+        .read(musicLibraryRepositoryProvider)
+        .searchSongs(
+          query: state.query,
+          genre: state.genre,
+          year: state.year,
+          limit: pageSize,
+          offset: 0,
+        )
+        .run();
+    if (generation != _generation) return;
+    result.match(
+      (failure) => state = state.copyWith(
+        isLoading: false,
+        errorMessage: FailureMapper.toUserMessage(failure),
+      ),
+      (songs) => state = state.copyWith(
+        songs: songs,
+        isLoading: false,
+        hasMore: songs.length >= pageSize,
+      ),
+    );
+  }
+
+  Future<void> loadMore() async {
+    if (state.isLoading || !state.hasMore) return;
+    final generation = _generation;
+    state = state.copyWith(isLoading: true, clearError: true);
+    final result = await ref
+        .read(musicLibraryRepositoryProvider)
+        .searchSongs(
+          query: state.query,
+          genre: state.genre,
+          year: state.year,
+          limit: pageSize,
+          offset: state.songs.length,
+        )
+        .run();
+    if (generation != _generation) return;
+    result.match(
+      (failure) => state = state.copyWith(
+        isLoading: false,
+        errorMessage: FailureMapper.toUserMessage(failure),
+      ),
+      (songs) => state = state.copyWith(
+        songs: [...state.songs, ...songs],
+        isLoading: false,
+        hasMore: songs.length >= pageSize,
+      ),
+    );
   }
 }
 

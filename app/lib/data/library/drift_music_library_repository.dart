@@ -73,15 +73,19 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
   }) {
     return TaskEither.tryCatch(() async {
       final normalized = query.trim();
-      final pattern = '%$normalized%';
+      final escaped = normalized
+          .replaceAll('\\', '\\\\')
+          .replaceAll('%', '\\%')
+          .replaceAll('_', '\\_');
+      final pattern = '%$escaped%';
       final statement = _db.select(_db.songRecords)
         ..where((t) {
           final textMatch = normalized.isEmpty
               ? const Constant(true)
-              : t.title.like(pattern) |
-                    t.artistName.like(pattern) |
-                    t.albumTitle.like(pattern) |
-                    t.filePath.like(pattern);
+              : t.title.like(pattern, escape: '\\') |
+                    t.artistName.like(pattern, escape: '\\') |
+                    t.albumTitle.like(pattern, escape: '\\') |
+                    t.filePath.like(pattern, escape: '\\');
           final genreMatch = genre == null || genre.isEmpty
               ? const Constant(true)
               : t.genre.equals(genre);
@@ -90,7 +94,10 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
               : t.year.equals(year);
           return textMatch & genreMatch & yearMatch;
         })
-        ..orderBy([(t) => OrderingTerm.asc(t.title)])
+        ..orderBy([
+          (t) => OrderingTerm.asc(t.title),
+          (t) => OrderingTerm.asc(t.id),
+        ])
         ..limit(limit, offset: offset);
       final rows = await statement.get();
       return rows.map(_toDomain).toList(growable: false);

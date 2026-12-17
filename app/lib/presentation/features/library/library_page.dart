@@ -22,7 +22,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     super.initState();
     _controller.addListener(_onScroll);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(libraryPagingProvider.notifier).loadInitial();
+      ref.read(librarySearchProvider.notifier).loadInitial();
     });
   }
 
@@ -43,13 +43,13 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     }
     final position = _controller.position;
     if (position.pixels >= position.maxScrollExtent - 480) {
-      ref.read(libraryPagingProvider.notifier).loadMore();
+      ref.read(librarySearchProvider.notifier).loadMore();
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final page = ref.watch(libraryPagingProvider);
+    final page = ref.watch(librarySearchProvider);
     final scanState = ref.watch(scanNotifierProvider);
     final asyncSettings = ref.watch(settingsProvider);
     final songs = page.songs;
@@ -155,7 +155,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
   }
 
   Widget _buildLibraryContent(LibraryPageState page, List<dynamic> songs) {
-    final controller = ref.read(libraryPagingProvider.notifier);
+    final controller = ref.read(librarySearchProvider.notifier);
     final genres =
         songs
             .map((song) => song.genre as String?)
