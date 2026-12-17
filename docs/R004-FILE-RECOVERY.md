@@ -19,6 +19,7 @@ The observations are sequential and can become stale immediately.
    journal record for investigation until the operation has been reconciled.
 
 Native moves currently refuse sidecar pairs and cross-volume moves. No automatic
-replay, deletion, or rollback is performed. Same-volume publication uses a hard
-link and then removes the source; a failure can leave both names. Path changes
-by other processes during the operation remain a risk.
+replay, deletion, or rollback is performed. Same-volume moves use the operating
+system's no-replace rename on Windows and Linux x86-64. Unsupported platforms
+or filesystems refuse the operation. Path changes by other processes during
+preflight remain a risk.

@@ -119,7 +119,7 @@ fn write_tags_atomic_inner(path: &str, tags: &AudioTags) -> Result<(), String> {
 }
 
 // Conservative no-clobber move for regular files on one filesystem.
-// Hard-link publication fails if the destination exists, including dangling links.
+// The operating system performs the no-replace rename as one operation.
 // Cross-volume moves and sidecar pairs require a durable recovery journal.
 fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String> {
     let src = Path::new(source);
@@ -144,10 +144,53 @@ fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String>
         fs::create_dir_all(parent).map_err(|e| format!("mkdir failed: {e}"))?;
     }
     reject_link_components(dest)?;
-    fs::hard_link(src, dest).map_err(|e| format!("safe move refused; source retained: {e}"))?;
-    // If removal fails, preserve both names for manual recovery; never delete
-    // the published destination on an ambiguous outcome.
-    fs::remove_file(src).map_err(|e| format!("source removal failed; inspect both paths: {e}"))
+    rename_no_replace(src, dest).map_err(|e| format!("safe move refused: {e}"))
+}
+
+#[cfg(windows)]
+fn rename_no_replace(src: &Path, dest: &Path) -> std::io::Result<()> {
+    use std::os::windows::ffi::OsStrExt;
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn MoveFileExW(existing: *const u16, new: *const u16, flags: u32) -> i32;
+    }
+    fn wide(path: &Path) -> std::io::Result<Vec<u16>> {
+        let mut value: Vec<u16> = path.as_os_str().encode_wide().collect();
+        if value.contains(&0) {
+            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "interior NUL"));
+        }
+        value.push(0);
+        Ok(value)
+    }
+    let src = wide(src)?;
+    let dest = wide(dest)?;
+    // No REPLACE_EXISTING or COPY_ALLOWED flags.
+    if unsafe { MoveFileExW(src.as_ptr(), dest.as_ptr(), 0) } == 0 {
+        Err(std::io::Error::last_os_error())
+    } else {
+        Ok(())
+    }
+}
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64"))]
+fn rename_no_replace(src: &Path, dest: &Path) -> std::io::Result<()> {
+    use std::os::unix::ffi::OsStrExt;
+    use std::ffi::CString;
+    use std::os::raw::c_long;
+    extern "C" { fn syscall(number: c_long, ...) -> c_long; }
+    let convert = |path: &Path| CString::new(path.as_os_str().as_bytes())
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e));
+    let src = convert(src)?;
+    let dest = convert(dest)?;
+    // Linux x86_64 SYS_renameat2, AT_FDCWD, RENAME_NOREPLACE.
+    let result = unsafe { syscall(316, -100 as std::os::raw::c_int, src.as_ptr(),
+        -100 as std::os::raw::c_int, dest.as_ptr(), 1u32) };
+    if result == -1 { Err(std::io::Error::last_os_error()) } else { Ok(()) }
+}
+
+#[cfg(not(any(windows, all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64"))))]
+fn rename_no_replace(_: &Path, _: &Path) -> std::io::Result<()> {
+    Err(std::io::Error::new(std::io::ErrorKind::Unsupported, "no-replace rename unavailable"))
 }
 
 fn reject_link_components(path: &Path) -> Result<(), String> {
@@ -305,8 +348,8 @@ mod tests {
     #[test]
     fn move_to_empty_destination_preserves_bytes() {
         let dir = fixture("move");
-        let src = dir.join("source.mp3");
-        let dest = dir.join("new").join("destination.mp3");
+        let src = dir.join("آهنگ.mp3");
+        let dest = dir.join("new").join("مقصد.mp3");
         fs::write(&src, b"source").unwrap();
         move_file_atomic_inner(src.to_str().unwrap(), dest.to_str().unwrap()).unwrap();
         assert!(!src.exists());
