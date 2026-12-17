@@ -28,6 +28,7 @@ class JobRecords extends Table {
   DateTimeColumn get startedAt => dateTime().nullable()();
   DateTimeColumn get completedAt => dateTime().nullable()();
   TextColumn get errorMessage => text().nullable()();
+
   /// JSON object encoded as text (string map for Phase 3).
   TextColumn get payloadJson => text().withDefault(const Constant('{}'))();
 
@@ -90,6 +91,7 @@ class AudioAnalysisRecords extends Table {
 /// A set of songs believed to be duplicates of each other.
 class DuplicateGroupRecords extends Table {
   TextColumn get id => text()();
+
   /// Highest-confidence strategy that formed the group.
   TextColumn get matchStrategy => text()();
   TextColumn get recommendedSongId => text().nullable()();
@@ -105,7 +107,8 @@ class DuplicateGroupMemberRecords extends Table {
   TextColumn get groupId => text()();
   TextColumn get songId => text()();
   RealColumn get qualityScore => real().withDefault(const Constant(0.0))();
-  BoolColumn get isRecommended => boolean().withDefault(const Constant(false))();
+  BoolColumn get isRecommended =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {groupId, songId};
@@ -163,7 +166,9 @@ class AppDatabase extends _$AppDatabase {
         return p.join(home, 'Library', 'Application Support', 'Ahangban');
       }
     }
-    throw StateError('The operating system did not provide an application data directory');
+    throw StateError(
+      'The operating system did not provide an application data directory',
+    );
   }
 
   /// Absolute path of the live SQLite file (backup / restore).
@@ -176,8 +181,12 @@ class AppDatabase extends _$AppDatabase {
     final targetPath = p.join(dir.path, 'ahangban_database.sqlite');
     if (!Directory('$targetPath.restore-pending').existsSync()) {
       final candidates = _legacyDatabasePaths;
-      final migrated = migrateOldDatabaseIfNeeded(targetPath, candidateOldPaths: candidates);
-      if (!migrated && !File(targetPath).existsSync() &&
+      final migrated = migrateOldDatabaseIfNeeded(
+        targetPath,
+        candidateOldPaths: candidates,
+      );
+      if (!migrated &&
+          !File(targetPath).existsSync() &&
           candidates.any((path) => File(path).existsSync())) {
         throw StateError('Legacy library database could not be migrated');
       }
@@ -188,7 +197,31 @@ class AppDatabase extends _$AppDatabase {
   /// Migrates existing database from previous temporary location to [newPath].
   /// [candidateOldPaths] allows overriding the source paths for testing.
   /// Returns `true` if a migration occurred, `false` otherwise.
-  static bool migrateOldDatabaseIfNeeded(String newPath, {List<String>? candidateOldPaths}) {
+  static bool migrateOldDatabaseIfNeeded(
+    String newPath, {
+    List<String>? candidateOldPaths,
+  }) {
+    // Migration is a process-wide filesystem operation. Without a lock, two
+    // app instances can both copy the legacy file and race while publishing
+    // the destination (or delete each other's .migrating files).
+    final destination = File(newPath);
+    destination.parent.createSync(recursive: true);
+    final lock = File('$newPath.migrate.lock').openSync(mode: FileMode.append);
+    try {
+      lock.lockSync(FileLock.exclusive);
+      return _migrateOldDatabaseIfNeededLocked(
+        newPath,
+        candidateOldPaths: candidateOldPaths,
+      );
+    } finally {
+      lock.closeSync();
+    }
+  }
+
+  static bool _migrateOldDatabaseIfNeededLocked(
+    String newPath, {
+    List<String>? candidateOldPaths,
+  }) {
     final newFile = File(newPath);
     if (newFile.existsSync()) {
       return false;
@@ -200,9 +233,15 @@ class AppDatabase extends _$AppDatabase {
     final migratingShm = File('$newPath-shm.migrating');
 
     void cleanupTempFiles() {
-      try { if (migratingMain.existsSync()) migratingMain.deleteSync(); } catch (_) {}
-      try { if (migratingWal.existsSync()) migratingWal.deleteSync(); } catch (_) {}
-      try { if (migratingShm.existsSync()) migratingShm.deleteSync(); } catch (_) {}
+      try {
+        if (migratingMain.existsSync()) migratingMain.deleteSync();
+      } catch (_) {}
+      try {
+        if (migratingWal.existsSync()) migratingWal.deleteSync();
+      } catch (_) {}
+      try {
+        if (migratingShm.existsSync()) migratingShm.deleteSync();
+      } catch (_) {}
     }
 
     cleanupTempFiles();
@@ -238,17 +277,34 @@ class AppDatabase extends _$AppDatabase {
         } catch (e, st) {
           try {
             if (GetIt.instance.isRegistered<AppLogger>()) {
-              GetIt.instance<AppLogger>().error('Database migration failed for $oldPath', error: e, stackTrace: st);
+              GetIt.instance<AppLogger>().error(
+                'Database migration failed for $oldPath',
+                error: e,
+                stackTrace: st,
+              );
             } else {
-              stderr.writeln('Database migration failed for $oldPath (AppLogger not ready): $e');
+              stderr.writeln(
+                'Database migration failed for $oldPath (AppLogger not ready): $e',
+              );
             }
           } catch (_) {
-            try { stderr.writeln('Database migration failed for $oldPath: $e'); } catch (_) {}
+            try {
+              stderr.writeln('Database migration failed for $oldPath: $e');
+            } catch (_) {}
           }
           cleanupTempFiles();
-          if (renamedWal) try { File('$newPath-wal').deleteSync(); } catch (_) {}
-          if (renamedShm) try { File('$newPath-shm').deleteSync(); } catch (_) {}
-          if (renamedMain) try { File(newPath).deleteSync(); } catch (_) {}
+          if (renamedWal)
+            try {
+              File('$newPath-wal').deleteSync();
+            } catch (_) {}
+          if (renamedShm)
+            try {
+              File('$newPath-shm').deleteSync();
+            } catch (_) {}
+          if (renamedMain)
+            try {
+              File(newPath).deleteSync();
+            } catch (_) {}
         }
       }
     }
@@ -272,34 +328,37 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (Migrator m) async {
-          await m.createAll();
-        },
-        onUpgrade: (Migrator m, int from, int to) async {
-          if (from < 2) {
-            await m.createTable(jobRecords);
-          }
-          if (from < 3) {
-            await m.createTable(songRecords);
-          }
-          if (from < 4) {
-            await m.createTable(providerResponseCaches);
-          }
-          if (from < 5) {
-            await m.createTable(audioAnalysisRecords);
-            await m.createTable(duplicateGroupRecords);
-            await m.createTable(duplicateGroupMemberRecords);
-            await m.createTable(corruptedFileRecords);
-          }
-          if (from < 6) {
-            await m.addColumn(corruptedFileRecords, corruptedFileRecords.ignored);
-          }
-          if (from < 7) {
-            await m.addColumn(songRecords, songRecords.artistName);
-            await m.addColumn(songRecords, songRecords.albumTitle);
-          }
-        },
-      );
+    onCreate: (Migrator m) async {
+      await m.createAll();
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await m.createTable(jobRecords);
+      }
+      if (from < 3) {
+        await m.createTable(songRecords);
+      }
+      if (from < 4) {
+        await m.createTable(providerResponseCaches);
+      }
+      if (from < 5) {
+        await m.createTable(audioAnalysisRecords);
+        await m.createTable(duplicateGroupRecords);
+        await m.createTable(duplicateGroupMemberRecords);
+        await m.createTable(corruptedFileRecords);
+      }
+      // Tables created by an earlier branch above use the current table
+      // definition, so these columns already exist for from < 3 / from < 5.
+      // Only alter tables that actually came from a historical schema.
+      if (from >= 5 && from < 6) {
+        await m.addColumn(corruptedFileRecords, corruptedFileRecords.ignored);
+      }
+      if (from >= 3 && from < 7) {
+        await m.addColumn(songRecords, songRecords.artistName);
+        await m.addColumn(songRecords, songRecords.albumTitle);
+      }
+    },
+  );
 }
 
 /// Strict requirement: Drift (SQLite) must run in a Background Isolate.
@@ -307,7 +366,10 @@ LazyDatabase _openConnection() {
   return LazyDatabase(() async {
     final file = File(AppDatabase.databaseFilePath);
 
-    await DatabaseRestore.applyPending(file.path, AppDatabase.currentSchemaVersion);
+    await DatabaseRestore.applyPending(
+      file.path,
+      AppDatabase.currentSchemaVersion,
+    );
 
     // Hosts SQLite work on a dedicated background isolate.
     return NativeDatabase.createInBackground(file);

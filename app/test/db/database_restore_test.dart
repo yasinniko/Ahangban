@@ -65,6 +65,35 @@ void main() {
     final saved = directory.listSync().whereType<Directory>().single;
     expect(readValue(p.join(saved.path, 'previous.sqlite')), 'original');
   });
+
+  test('promotes a staged backup on first install without a live database', () async {
+    await File(live).delete();
+
+    await DatabaseRestore.stage(backup, live, 7);
+    await DatabaseRestore.applyPending(live, 7);
+
+    expect(readValue(live), 'پشتیبان');
+    expect(
+      directory
+          .listSync()
+          .whereType<Directory>()
+          .where((entry) => entry.path.contains('restore-saved-')),
+      isNotEmpty,
+    );
+  });
+
+  test('replays a first-install promotion interrupted before journal cleanup', () async {
+    await File(live).delete();
+    await DatabaseRestore.stage(backup, live, 7);
+
+    // Simulate the crash window after ready.sqlite was promoted.
+    final pending = Directory('$live.restore-pending');
+    await File(p.join(pending.path, 'ready.sqlite')).rename(live);
+    await DatabaseRestore.applyPending(live, 7);
+
+    expect(readValue(live), 'پشتیبان');
+    expect(Directory('$live.restore-pending').existsSync(), isFalse);
+  });
 }
 
 void createDatabase(String path, String value) {

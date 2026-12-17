@@ -16,10 +16,12 @@ class DatabaseRestore {
       if (pending.existsSync()) {
         throw StateError('A database restore is already pending');
       }
-      if (p.equals(
-        File(source).resolveSymbolicLinksSync(),
-        File(live).resolveSymbolicLinksSync(),
-      )) {
+      // The live file may not exist on a first install.  Resolving a missing
+      // path throws, so compare canonical paths only for entities that exist
+      // and fall back to normalized absolute paths otherwise.
+      final sourcePath = _canonicalPath(source);
+      final livePath = _canonicalPath(live);
+      if (p.equals(sourcePath, livePath)) {
         throw const FormatException('Choose a backup, not the live database');
       }
       final work = pending.parent.createTempSync('.ahangban-restore-stage-');
@@ -56,7 +58,14 @@ class DatabaseRestore {
         _validate(ready.path, maxVersion);
         if (!previous.existsSync()) {
           if (!current.existsSync()) {
-            throw StateError('Live database is missing before restore');
+            // First-install restore: there is no prior library to retain.
+            // Publishing ready directly still leaves the journal directory
+            // available until the final rename below.
+            ready.renameSync(live);
+            pending.renameSync(
+              '$live.restore-saved-${DateTime.now().microsecondsSinceEpoch}',
+            );
+            return;
           }
           final db = sqlite3.open(live, mode: OpenMode.readWrite);
           try {
@@ -78,6 +87,15 @@ class DatabaseRestore {
           );
         }
         ready.renameSync(live);
+      }
+      // If promotion completed but the final journal rename did not, this
+      // is the replay of a first-install restore. There is intentionally no
+      // previous.sqlite in that case; publish the completed journal now.
+      if (!ready.existsSync() && current.existsSync() && !previous.existsSync()) {
+        pending.renameSync(
+          '$live.restore-saved-${DateTime.now().microsecondsSinceEpoch}',
+        );
+        return;
       }
       if (!current.existsSync() || !previous.existsSync()) {
         throw StateError('Database restore journal is incomplete');
@@ -133,6 +151,20 @@ class DatabaseRestore {
     } finally {
       db.close();
     }
+  }
+
+  static String _canonicalPath(String path) {
+    final absolute = p.normalize(p.absolute(path));
+    final entity = File(absolute);
+    if (entity.existsSync()) {
+      try {
+        return p.normalize(entity.resolveSymbolicLinksSync());
+      } on FileSystemException {
+        // A path can disappear between existsSync and resolution. The
+        // normalized absolute path remains safe for the equality check.
+      }
+    }
+    return absolute;
   }
 
   static void _locked(String live, void Function(Directory pending) action) {
