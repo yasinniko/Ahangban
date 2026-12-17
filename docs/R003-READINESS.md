@@ -8,6 +8,6 @@
 | Metadata and audio | MP3 routes to embedded ID3. Existing frames are retained when tag parsing succeeds. Experimental fingerprints are excluded from AcoustID. | Exact Undo of absent tags, native tags for additional formats, standard acoustic fingerprints, real multiformat decoding, bounded working sets, and native cancellation. |
 | Duplicates | Disjoint evidence tiers. Queue workers compare full-file SHA-256 before moving a candidate. | Native pinned handles through commit and user-visible evidence for every pair. An audio-payload match with different tags can fail the byte-level quarantine check. |
 | Product | Existing library, scan, review, and operations flows remain available. | Incremental indexing, richer library management, playback, import/export, complete localization, and the requested design system. |
-| Packages | Windows/Linux CI builds and installation smoke checks defined. | Successful Linux/installer runs, clean-machine upgrade verification, and reviewed dependencies and distribution licensing. |
+| Packages | Windows and Linux CI passed package installation and launch smoke checks. All three preview package checksums were independently verified. | Clean-machine upgrade verification and reviewed dependencies and distribution licensing. |
 
 The project remains a pre-release. The owner has not selected a distribution license.
