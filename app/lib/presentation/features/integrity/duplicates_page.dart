@@ -4,6 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
+String _evidenceLabel(DuplicateMatchStrategy strategy) => switch (strategy) {
+  DuplicateMatchStrategy.audioHash => 'Audio payload hash',
+  DuplicateMatchStrategy.fingerprint => 'Acoustic fingerprint',
+  DuplicateMatchStrategy.durationBitrate => 'Duration and bitrate',
+  DuplicateMatchStrategy.metadata => 'Matching metadata',
+};
+
 /// Virtualized duplicate resolution — one ListView.builder row per group.
 ///
 /// Collapsed rows stay cheap (~fixed height). Only the expanded group mounts
@@ -173,7 +180,7 @@ class DuplicatesPage extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'This will quarantine duplicate files for all ${groups.length} group(s) based on recommended selections.\n',
+              'This will quarantine files in groups with matching audio payload hashes. Other groups will be skipped.\n',
               style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const Text(
@@ -237,7 +244,7 @@ class _DuplicateGroupTile extends StatelessWidget {
             onTap: onToggle,
             leading: Icon(expanded ? Icons.expand_less : Icons.expand_more),
             title: Text(
-              '${view.group.matchStrategy.name} • ${view.members.length} files',
+              '${_evidenceLabel(view.group.matchStrategy)} • ${view.members.length} files',
             ),
             subtitle: Text(
               isLowConfidence

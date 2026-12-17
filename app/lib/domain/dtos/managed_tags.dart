@@ -12,6 +12,8 @@ class ManagedTags {
     this.year,
     this.trackNumber,
     this.genre,
+    this.isSidecar = false,
+    this.sidecarData,
   });
 
   final String? title;
@@ -20,6 +22,8 @@ class ManagedTags {
   final int? year;
   final int? trackNumber;
   final String? genre;
+  final bool isSidecar;
+  final String? sidecarData;
 
   factory ManagedTags.fromSong(Song song) => ManagedTags(
     title: song.title,
@@ -41,6 +45,7 @@ class ManagedTags {
 
   String toJson() => jsonEncode({
     '_version': 2,
+    if (isSidecar) '_sidecar': sidecarData,
     'title': title,
     'artistName': artistName,
     'albumTitle': albumTitle,
@@ -95,7 +100,13 @@ class ManagedTags {
         return legacy && field == '' ? null : field;
       }
 
+      final sidecarData = value['_sidecar'] == null
+          ? null
+          : readString('_sidecar');
+      if (sidecarData != null) base64Decode(sidecarData);
       return ManagedTags(
+        isSidecar: value.containsKey('_sidecar'),
+        sidecarData: sidecarData,
         title: readText('title'),
         artistName: readText('artistName'),
         albumTitle: readText('albumTitle'),

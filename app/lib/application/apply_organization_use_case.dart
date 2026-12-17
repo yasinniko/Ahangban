@@ -121,6 +121,16 @@ class ApplyOrganizationUseCase {
           writtenTags = writeResult.fold((_) => null, (song) => song);
         }
 
+        var afterSnapshot = beforeSong;
+        if (change.tagChanges != null) {
+          final read = await _tagEditor
+              .readTagSnapshot(change.currentPath)
+              .run();
+          final failure = read.fold((f) => f, (_) => null);
+          if (failure != null) return Left(failure);
+          afterSnapshot = read.getOrElse((f) => throw StateError(f.message));
+        }
+
         var afterPath = change.currentPath;
         if (change.willRenameOrMove) {
           final moveResult = await _tagEditor
@@ -162,11 +172,7 @@ class ApplyOrganizationUseCase {
           beforePath: change.currentPath,
           afterPath: afterPath,
           beforeTagsJson: beforeSong.toJson(),
-          afterTagsJson:
-              (change.tagChanges == null
-                      ? beforeSong
-                      : beforeSong.withChanges(change.tagChanges!))
-                  .toJson(),
+          afterTagsJson: afterSnapshot.toJson(),
         );
 
         final job = Job(

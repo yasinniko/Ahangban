@@ -1,4 +1,5 @@
 // ignore_for_file: prefer_initializing_formals
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:app/core/errors/app_failure.dart';
@@ -48,14 +49,17 @@ class RustTagEditorRepository
   @override
   AppTask<ManagedTags> readManagedTags(String filePath) {
     return TaskEither.tryCatch(() async {
-      if (p.extension(filePath).toLowerCase() != '.mp3') {
-        throw const UnimplementedFailure(
-          'Exact managed tag snapshots currently require MP3 files',
-        );
-      }
+      final isSidecar = p.extension(filePath).toLowerCase() != '.mp3';
+      final sidecar = File('$filePath.musesync.tags.json');
+      if (isSidecar) await _checkSidecarType(sidecar);
+      final sidecarData = isSidecar && await sidecar.exists()
+          ? base64Encode(await sidecar.readAsBytes())
+          : null;
       final tags = await _readTags(path: filePath);
       return ManagedTags(
-        title: tags.title,
+        isSidecar: isSidecar,
+        sidecarData: sidecarData,
+        title: isSidecar && sidecarData == null ? null : tags.title,
         artistName: tags.artist,
         albumTitle: tags.album,
         year: tags.year,
@@ -73,8 +77,34 @@ class RustTagEditorRepository
   }) {
     return TaskEither.tryCatch(() async {
       if (p.extension(filePath).toLowerCase() != '.mp3') {
-        throw const UnimplementedFailure(
-          'Exact managed tag restoration currently requires MP3 files',
+        if (!tags.isSidecar) {
+          throw const ValidationFailure(
+            'Sidecar restoration requires a sidecar snapshot',
+          );
+        }
+        final sidecar = File('$filePath.musesync.tags.json');
+        await _checkSidecarType(sidecar);
+        final data = tags.sidecarData;
+        if (data == null) {
+          if (await sidecar.exists()) await sidecar.delete();
+        } else {
+          final staged = File('${sidecar.path}.${_uuid.v4()}.tmp');
+          try {
+            await staged.writeAsBytes(base64Decode(data), flush: true);
+            await staged.rename(sidecar.path);
+          } finally {
+            if (await staged.exists()) await staged.delete();
+          }
+        }
+        return Song(
+          id: songId,
+          filePath: filePath,
+          title: tags.title ?? p.basenameWithoutExtension(filePath),
+          artistName: tags.artistName,
+          albumTitle: tags.albumTitle,
+          year: tags.year,
+          trackNumber: tags.trackNumber,
+          genre: tags.genre,
         );
       }
       final raw = AudioTags(
@@ -88,6 +118,14 @@ class RustTagEditorRepository
       final writtenPath = await _writeTags(path: filePath, tags: raw);
       return _toSong(filePath: writtenPath, tags: raw, songId: songId);
     }, _mapIoError);
+  }
+
+  Future<void> _checkSidecarType(File file) async {
+    final type = await FileSystemEntity.type(file.path, followLinks: false);
+    if (type != FileSystemEntityType.file &&
+        type != FileSystemEntityType.notFound) {
+      throw const ConflictFailure('Tag sidecar must be a regular file');
+    }
   }
 
   @override

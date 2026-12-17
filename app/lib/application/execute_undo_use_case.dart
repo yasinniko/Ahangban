@@ -23,6 +23,14 @@ class ExecuteUndoUseCase {
       final snapshot = needsTags
           ? ManagedTags.tryFromJson(payload.beforeTagsJson)
           : null;
+      if (ManagedTags.isCurrentSnapshot(payload.beforeTagsJson) &&
+          (ManagedTags.tryFromJson(payload.beforeTagsJson) == null ||
+              !ManagedTags.isCurrentSnapshot(payload.afterTagsJson) ||
+              ManagedTags.tryFromJson(payload.afterTagsJson) == null)) {
+        return const Left(
+          ValidationFailure('Invalid versioned undo snapshots'),
+        );
+      }
       Map<String, dynamic>? legacyPatch;
       if (needsTags && snapshot == null) {
         try {

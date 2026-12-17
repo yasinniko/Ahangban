@@ -81,6 +81,27 @@ void main() {
   });
 
   test(
+    'versioned undo rejects missing post-operation snapshot before moving',
+    () async {
+      const before = ManagedTags(title: 'Old');
+      final editor = _Editor(const ManagedTags(title: 'New'));
+      final result = await ExecuteUndoUseCase(editor)(
+        UndoPayload(
+          operation: UndoOperation.move,
+          songId: 'song',
+          beforePath: 'before.mp3',
+          afterPath: 'after.mp3',
+          beforeTagsJson: before.toJson(),
+          afterTagsJson: '{}',
+        ),
+      ).run();
+      expect(result.isLeft(), isTrue);
+      expect(editor.moves, 0);
+      expect(editor.restores, 0);
+    },
+  );
+
+  test(
     'undo restores absent managed fields after a matching snapshot',
     () async {
       const before = ManagedTags(title: 'Old');
