@@ -51,3 +51,7 @@ When providers disagree:
 - Never overwrite metadata automatically below the configured confidence threshold.
 - Record provenance (which providers contributed, timestamps, and computed confidences).
 
+
+## File changes and startup recovery
+
+File operations persist separate filesystem and index phases. SQLite restore stages a verified snapshot before startup promotion. See [ADR 0002](ADR/0002-filesystem-and-restore-recovery.md) and the [R003 recovery report](docs/R003-RECOVERY.md).
