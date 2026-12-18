@@ -78,6 +78,11 @@ void main() {
       ).run()).getOrElse((f) => throw StateError(f.message)),
       1,
     );
+    expect((await executor.processPending().run()).getOrElse((f) => throw StateError(f.message)), 1);
+    final updated = (await library.findSongByFilePath(file.path).run())
+        .getOrElse((f) => throw StateError(f.message))!;
+    expect(updated.durationMs, isNull);
+    expect(updated.acousticFingerprintId, isNull);
     await db
         .into(db.appMetas)
         .insert(
