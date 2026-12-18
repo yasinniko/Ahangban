@@ -5,3 +5,5 @@ At startup, a SQLite transaction advances entries from databaseCommitted to comp
 Entries in prepared, executing, and fileCommitted still require inspection. The marker does not independently verify current file identity or contents, repair the library index, or complete a job-queue record. [R004 inspection procedure](R004-FILE-RECOVERY.md)
 
 This checkpoint has no cross-volume or sidecar transfer changes. Hardware power interruption and forced process termination have not been tested for this checkpoint.
+
+On Windows, same-volume no-replace rename now uses an open source handle. This reduces substitution after the handle is opened. Destination and ancestor races, cross-volume moves, and sidecar moves remain separate work. [Windows move contract](R005-WINDOWS-MOVE.md)
