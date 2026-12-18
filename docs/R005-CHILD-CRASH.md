@@ -2,13 +2,15 @@
 
 `app/test/db/file_operation_journal_test.dart` launches
 `app/tool/journal_crash_child.dart` as a separate Dart process. The child uses
-the real on-disk `AppDatabase`, advances a journal entry through
-`databaseCommitted`, and writes a marker only after that persisted transition.
-The parent observes the marker, sends `SIGKILL` (`TerminateProcess` on
-Windows), then reopens the same database in a new process and runs startup
-reconciliation. The test verifies that the entry becomes `completed`, earlier
-unresolved entries remain observable in the existing coverage, and the media
-file remains byte-for-byte unchanged.
+the real on-disk `AppDatabase`, advances one journal entry through
+`databaseCommitted`, and atomically renames a sibling marker only after that
+transition has returned. It also leaves a separate earlier-phase entry at
+`executing`. The parent observes the marker, sends `SIGKILL`
+(`TerminateProcess` on Windows), then reopens the same database in the already
+running test process and calls the same `completeDatabaseCommitted()` recovery
+method used by bootstrap. The test verifies that only the committed entry
+becomes `completed`, the earlier entry remains observable, and the media file
+remains byte-for-byte unchanged.
 
 Verified locally on Windows with:
 
@@ -17,7 +19,8 @@ flutter test test/db/file_operation_journal_test.dart --plain-name "forced child
 00:03 +1: All tests passed!
 ```
 
-This is evidence of abrupt process termination after a durable journal marker,
-not evidence of physical power loss or storage-device failure. The child is
-kept alive with an active timer until the parent terminates it; it does not
-exit through normal shutdown.
+This is evidence of abrupt process termination after a marker rename, not
+evidence of physical power loss or storage-device failure. The marker flush is
+only a process-level observation aid; it is not a claim about storage hardware
+durability. The child is kept alive with an active timer until the parent
+terminates it; it does not exit through normal shutdown.

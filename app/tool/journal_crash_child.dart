@@ -13,11 +13,16 @@ Future<void> main(List<String> args) async {
   final keepAlive = Timer.periodic(const Duration(seconds: 1), (_) {});
   try {
     final journal = FileOperationJournal(database);
+    await journal.prepare('child-earlier', {'beforePath': args[1]});
+    await journal.advance('child-earlier', FileOperationPhase.executing);
     await journal.prepare('child-crash', {'beforePath': args[1]});
     await journal.advance('child-crash', FileOperationPhase.executing);
     await journal.advance('child-crash', FileOperationPhase.fileCommitted);
     await journal.advance('child-crash', FileOperationPhase.databaseCommitted);
-    await File(args[2]).writeAsString('databaseCommitted\n');
+    final marker = File(args[2]);
+    final temporaryMarker = File('${marker.path}.tmp');
+    await temporaryMarker.writeAsString('databaseCommitted\n', flush: true);
+    await temporaryMarker.rename(marker.path);
     // The parent test terminates this process after observing the durable
     // marker. Keeping the isolate alive makes the termination a real process
     // kill rather than a normal shutdown.

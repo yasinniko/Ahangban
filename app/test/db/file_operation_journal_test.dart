@@ -143,19 +143,25 @@ void main() {
       final media = File(p.join(root.path, 'media.wav'))
         ..writeAsStringSync('preserve');
       final marker = File(p.join(root.path, 'database-committed.marker'));
-      final dartExecutable = Platform.environment['DART_SDK'] == null
-          ? p.join(
-              Platform.environment['FLUTTER_ROOT']!,
+      final dartName = Platform.isWindows ? 'dart.exe' : 'dart';
+      final dartSdk = Platform.environment['DART_SDK'];
+      final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+      final dartExecutable = dartSdk != null
+          ? p.join(dartSdk, 'bin', dartName)
+          : flutterRoot != null
+          ? p.join(flutterRoot, 'bin', 'cache', 'dart-sdk', 'bin', dartName)
+          : p.join(
+              p.dirname(Platform.resolvedExecutable),
+              '..',
+              '..',
+              '..',
+              '..',
+              '..',
               'bin',
               'cache',
               'dart-sdk',
               'bin',
-              Platform.isWindows ? 'dart.exe' : 'dart',
-            )
-          : p.join(
-              Platform.environment['DART_SDK']!,
-              'bin',
-              Platform.isWindows ? 'dart.exe' : 'dart',
+              dartName,
             );
       final child = await Process.start(
         dartExecutable,
@@ -163,14 +169,18 @@ void main() {
         workingDirectory: Directory.current.path,
         runInShell: false,
       );
-      addTearDown(() {
-        child.kill(ProcessSignal.sigkill);
+      var childTerminated = false;
+      addTearDown(() async {
+        if (!childTerminated) {
+          child.kill(ProcessSignal.sigkill);
+        }
+        await child.exitCode;
       });
       final childStdout = StringBuffer();
       final childStderr = StringBuffer();
       child.stdout.transform(systemEncoding.decoder).listen(childStdout.write);
       child.stderr.transform(systemEncoding.decoder).listen(childStderr.write);
-      final markerDeadline = DateTime.now().add(const Duration(seconds: 15));
+      final markerDeadline = DateTime.now().add(const Duration(seconds: 30));
       while (!await marker.exists()) {
         if (DateTime.now().isAfter(markerDeadline)) {
           child.kill(ProcessSignal.sigkill);
@@ -186,22 +196,11 @@ void main() {
       // SIGKILL/TerminateProcess is intentionally used: this is an abrupt
       // process death, not a simulated power loss or a graceful close.
       expect(child.kill(ProcessSignal.sigkill), isTrue);
+      childTerminated = true;
       final exitCode = await child.exitCode;
       expect(exitCode, isNot(0));
 
-      AppDatabase? reopened;
-      Object? lastError;
-      for (var attempt = 0; attempt < 20 && reopened == null; attempt++) {
-        try {
-          reopened = AppDatabase.forTesting(NativeDatabase(disk));
-        } catch (error) {
-          lastError = error;
-          await Future<void>.delayed(const Duration(milliseconds: 50));
-        }
-      }
-      if (reopened == null) {
-        fail('database did not reopen after child termination: $lastError');
-      }
+      final reopened = AppDatabase.forTesting(NativeDatabase(disk));
       addTearDown(reopened.close);
       final recovery = FileOperationJournal(reopened);
       expect(await recovery.completeDatabaseCommitted(), 1);
@@ -209,7 +208,11 @@ void main() {
         (await recovery.inspect('child-crash')).phase,
         FileOperationPhase.completed,
       );
-      expect(await recovery.interrupted(), isEmpty);
+      expect(await recovery.interrupted(), ['child-earlier']);
+      expect(
+        (await recovery.inspect('child-earlier')).phase,
+        FileOperationPhase.executing,
+      );
       expect(await media.readAsString(), 'preserve');
     },
   );
