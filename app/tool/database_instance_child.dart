@@ -3,19 +3,42 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:app/db/app_database.dart';
+import 'package:path/path.dart' as p;
+
+bool _within(String path, String root) {
+  final value = p.normalize(p.absolute(path));
+  final base = p.normalize(p.absolute(root));
+  return value == base || value.startsWith('$base${p.separator}');
+}
+
+Future<void> _publish(File marker, String value) async {
+  final temporary = File('${marker.path}.tmp');
+  await temporary.writeAsString(value, flush: true);
+  await temporary.rename(marker.path);
+}
 
 Future<void> main(List<String> args) async {
-  if (args.length != 3 || !{'owner', 'contender'}.contains(args[0])) {
-    throw ArgumentError('expected owner|contender, marker, and profile');
+  if (args.length != 4 || !{'owner', 'contender'}.contains(args[0])) {
+    throw ArgumentError('expected owner|contender, marker, profile, sandbox');
   }
   final mode = args[0];
   final marker = File(args[1]);
+  final profile = p.absolute(args[2]);
+  final sandbox = p.absolute(args[3]);
+  final resolvedDatabaseDirectory = AppDatabase.databaseDirectoryPath;
+  if (!_within(resolvedDatabaseDirectory, profile) ||
+      !_within(Directory.systemTemp.path, sandbox)) {
+    throw StateError(
+      'unsafe child paths: database=$resolvedDatabaseDirectory '
+      'profile=$profile temp=${Directory.systemTemp.path} sandbox=$sandbox',
+    );
+  }
   final database = AppDatabase();
   if (mode == 'owner') {
     final keepAlive = Timer.periodic(const Duration(seconds: 1), (_) {});
     try {
       await (database.select(database.appMetas)..limit(1)).get();
-      await marker.writeAsString('owner-ready\n', flush: true);
+      await _publish(marker, 'owner-ready\n');
       await Completer<void>().future;
     } finally {
       keepAlive.cancel();
@@ -28,14 +51,16 @@ Future<void> main(List<String> args) async {
   try {
     await (database.select(database.appMetas)..limit(1)).get();
     opened = true;
-    await marker.writeAsString('contender-success\n', flush: true);
+    await _publish(marker, 'contender-success\n');
   } catch (error, stackTrace) {
-    final kind = error is FileSystemException
-        ? 'lock-failure'
-        : 'startup-error';
-    await marker.writeAsString(
+    final isLeaseLock =
+        error is FileSystemException &&
+        (error.path?.endsWith('.instance.lock') ?? false) &&
+        error.message.toLowerCase().contains('lock');
+    final kind = isLeaseLock ? 'lock-failure' : 'startup-error';
+    await _publish(
+      marker,
       '$kind:${error.runtimeType}:${jsonEncode(error.toString())}\n',
-      flush: true,
     );
     stderr.writeln(stackTrace);
     if (kind == 'startup-error') rethrow;

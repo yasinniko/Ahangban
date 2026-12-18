@@ -185,12 +185,7 @@ void main() {
       final dartExecutable = _dartExecutable();
       final child = await Process.start(
         dartExecutable,
-        [
-          'tool/journal_crash_child.dart',
-          disk.path,
-          media.path,
-          marker.path,
-        ],
+        ['tool/journal_crash_child.dart', disk.path, media.path, marker.path],
         workingDirectory: Directory.current.path,
         environment: Platform.isLinux
             ? {...Platform.environment, 'LD_PRELOAD': 'libsqlite3.so.0'}
@@ -273,6 +268,7 @@ void main() {
           mode,
           output.path,
           profile.path,
+          root.path,
         ],
         workingDirectory: Directory.current.path,
         environment: environment,
@@ -289,6 +285,7 @@ void main() {
         await owner.exitCode.timeout(const Duration(seconds: 5));
       });
       await _waitForMarker(ownerMarker, ownerOut, ownerErr);
+      expect(await ownerMarker.readAsString(), 'owner-ready\n');
 
       final blockedMarker = marker('blocked.marker');
       final blocked = await start('contender', blockedMarker);
