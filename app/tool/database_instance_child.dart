@@ -1,9 +1,28 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:app/db/app_database.dart';
 import 'package:path/path.dart' as p;
+
+DynamicLibrary? _sqliteLibrary;
+
+void _loadWindowsSqliteAsset() {
+  if (!Platform.isWindows) return;
+  final path = p.join(
+    Directory.current.path,
+    'build',
+    'native_assets',
+    'windows',
+    'sqlite3.dll',
+  );
+  if (!File(path).existsSync()) {
+    throw StateError('prepared SQLite native asset not found: $path');
+  }
+  _sqliteLibrary = DynamicLibrary.open(path);
+  if (_sqliteLibrary == null) throw StateError('SQLite asset did not load');
+}
 
 bool _within(String path, String root) {
   final value = p.normalize(p.absolute(path));
@@ -23,6 +42,7 @@ Future<void> main(List<String> args) async {
   }
   final mode = args[0];
   final marker = File(args[1]);
+  _loadWindowsSqliteAsset();
   final profile = p.absolute(args[2]);
   final sandbox = p.absolute(args[3]);
   final resolvedDatabaseDirectory = AppDatabase.databaseDirectoryPath;
