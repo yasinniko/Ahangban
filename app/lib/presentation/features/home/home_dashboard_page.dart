@@ -3,6 +3,7 @@ import 'package:app/presentation/providers/dashboard_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:app/presentation/localization/app_localizations.dart';
 
 /// High-level overview — stats come pre-aggregated from Drift SQL.
 class HomeDashboardPage extends ConsumerWidget {
@@ -12,14 +13,15 @@ class HomeDashboardPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final asyncStats = ref.watch(dashboardStatsProvider);
     final theme = Theme.of(context);
+    final l10n = context.l10n;
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text('Dashboard', style: theme.textTheme.headlineSmall),
+        Text(l10n.dashboard, style: theme.textTheme.headlineSmall),
         const SizedBox(height: 4),
         Text(
-          'Library health and queue activity at a glance.',
+          l10n.dashboardDescription,
           style: theme.textTheme.bodyMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),
@@ -33,13 +35,13 @@ class HomeDashboardPage extends ConsumerWidget {
             ),
           ),
           error: (error, _) => Text(
-            'Failed to load stats: $error',
+            l10n.failedToLoadStats(error),
             style: TextStyle(color: theme.colorScheme.error),
           ),
           data: (stats) => _StatsGrid(stats: stats),
         ),
         const SizedBox(height: 24),
-        Text('Quick links', style: theme.textTheme.titleMedium),
+        Text(l10n.quickLinks, style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -47,22 +49,22 @@ class HomeDashboardPage extends ConsumerWidget {
           children: [
             ActionChip(
               avatar: const Icon(Icons.settings_outlined, size: 18),
-              label: const Text('Settings'),
+              label: Text(l10n.settings),
               onPressed: () => context.push('/settings'),
             ),
             ActionChip(
               avatar: const Icon(Icons.history, size: 18),
-              label: const Text('History & Logs'),
+              label: Text(l10n.history),
               onPressed: () => context.push('/history'),
             ),
             ActionChip(
               avatar: const Icon(Icons.health_and_safety_outlined, size: 18),
-              label: const Text('Integrity'),
+              label: Text(l10n.integrity),
               onPressed: () => context.go('/integrity'),
             ),
             ActionChip(
               avatar: const Icon(Icons.queue_music_outlined, size: 18),
-              label: const Text('Jobs'),
+              label: Text(l10n.jobs),
               onPressed: () => context.go('/jobs'),
             ),
           ],
@@ -79,37 +81,38 @@ class _StatsGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final tiles = [
       _StatTile(
-        label: 'Total Songs',
+        label: l10n.totalSongs,
         value: '${stats.totalSongs}',
         icon: Icons.library_music_outlined,
       ),
       _StatTile(
-        label: 'Missing Tags',
+        label: l10n.missingTags,
         value: '${stats.missingTags}',
         icon: Icons.label_off_outlined,
       ),
       _StatTile(
-        label: 'Corrupted Files',
+        label: l10n.corruptedFiles,
         value: '${stats.corruptedFiles}',
         icon: Icons.broken_image_outlined,
       ),
       _StatTile(
-        label: 'Duplicate Groups',
+        label: l10n.duplicateGroups,
         value: '${stats.duplicateGroups}',
         icon: Icons.content_copy_outlined,
       ),
       _StatTile(
-        label: 'Pending Jobs',
+        label: l10n.pendingJobs,
         value: '${stats.pendingJobs}',
         icon: Icons.hourglass_empty,
       ),
       _StatTile(
-        label: 'Active Jobs',
+        label: l10n.activeJobs,
         value: '${stats.runningJobs}',
         icon: Icons.play_circle_outline,
-        subtitle: '${stats.completedJobs} done · ${stats.failedJobs} failed',
+        subtitle: l10n.jobsSummary(stats.completedJobs, stats.failedJobs),
       ),
     ];
 
@@ -122,8 +125,7 @@ class _StatsGrid extends StatelessWidget {
           spacing: 12,
           runSpacing: 12,
           children: [
-            for (final tile in tiles)
-              SizedBox(width: width, child: tile),
+            for (final tile in tiles) SizedBox(width: width, child: tile),
           ],
         );
       },

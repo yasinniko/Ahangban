@@ -4,6 +4,7 @@ import 'package:app/presentation/providers/app_providers.dart';
 import 'package:app/presentation/providers/organization_providers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:app/presentation/localization/app_localizations.dart';
 
 class JobQueuePage extends ConsumerWidget {
   const JobQueuePage({super.key});
@@ -12,17 +13,14 @@ class JobQueuePage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final jobsAsync = ref.watch(jobsStreamProvider);
     final orgJobsAsync = ref.watch(organizationJobsProvider);
+    final l10n = context.l10n;
 
     return jobsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
-        child: Text('Failed to load jobs: $error'),
-      ),
+      error: (error, _) => Center(child: Text(l10n.failedToLoadStats(error))),
       data: (jobs) {
         if (jobs.isEmpty) {
-          return const Center(
-            child: Text('No jobs yet. Scan a library to enqueue work.'),
-          );
+          return Center(child: Text(l10n.noJobsYet));
         }
 
         final grouped = <JobStatus, List<Job>>{
@@ -67,10 +65,7 @@ class JobQueuePage extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           children: [
             if (undoReady.isNotEmpty) ...[
-              const _JobSectionHeader(
-                title: 'UNDO READY',
-                count: null,
-              ),
+              _JobSectionHeader(title: l10n.undoReady, count: null),
               ...undoReady.map(
                 (job) => _JobTile(
                   job: job,
@@ -79,15 +74,15 @@ class JobQueuePage extends ConsumerWidget {
                       ref.read(jobActionsProvider.notifier).runUndo(job),
                   onPause: job.canPause
                       ? () =>
-                          ref.read(jobActionsProvider.notifier).pause(job.id)
+                            ref.read(jobActionsProvider.notifier).pause(job.id)
                       : null,
                   onResume: job.canResume
                       ? () =>
-                          ref.read(jobActionsProvider.notifier).resume(job.id)
+                            ref.read(jobActionsProvider.notifier).resume(job.id)
                       : null,
                   onCancel: job.canCancel
                       ? () =>
-                          ref.read(jobActionsProvider.notifier).cancel(job.id)
+                            ref.read(jobActionsProvider.notifier).cancel(job.id)
                       : null,
                 ),
               ),
@@ -95,15 +90,14 @@ class JobQueuePage extends ConsumerWidget {
             ],
             if (orgHistory.isNotEmpty) ...[
               _JobSectionHeader(
-                title: 'ORGANIZATION HISTORY',
+                title: l10n.organizationHistory,
                 count: orgHistory.length,
               ),
               ...orgHistory.map(
                 (job) => _JobTile(
                   job: job,
                   onUndo: job.type == JobType.undo
-                      ? () =>
-                          ref.read(jobActionsProvider.notifier).runUndo(job)
+                      ? () => ref.read(jobActionsProvider.notifier).runUndo(job)
                       : null,
                 ),
               ),
@@ -119,36 +113,37 @@ class JobQueuePage extends ConsumerWidget {
             ])
               if ((grouped[status] ?? const []).isNotEmpty) ...[
                 _JobSectionHeader(
-                  title: status.name.toUpperCase(),
+                  title: l10n.jobStatus(status.name),
                   count: grouped[status]!.length,
                 ),
                 ...grouped[status]!.map(
                   (job) => _JobTile(
                     job: job,
-                    emphasizeUndo: job.type == JobType.undo &&
+                    emphasizeUndo:
+                        job.type == JobType.undo &&
                         (job.status == JobStatus.paused ||
                             job.status == JobStatus.pending),
-                    onUndo: job.type == JobType.undo &&
+                    onUndo:
+                        job.type == JobType.undo &&
                             job.status != JobStatus.completed &&
                             job.status != JobStatus.cancelled
-                        ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .runUndo(job)
+                        ? () =>
+                              ref.read(jobActionsProvider.notifier).runUndo(job)
                         : null,
                     onPause: job.canPause
                         ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .pause(job.id)
+                              .read(jobActionsProvider.notifier)
+                              .pause(job.id)
                         : null,
                     onResume: job.canResume
                         ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .resume(job.id)
+                              .read(jobActionsProvider.notifier)
+                              .resume(job.id)
                         : null,
                     onCancel: job.canCancel
                         ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .cancel(job.id)
+                              .read(jobActionsProvider.notifier)
+                              .cancel(job.id)
                         : null,
                   ),
                 ),
@@ -162,10 +157,7 @@ class JobQueuePage extends ConsumerWidget {
 }
 
 class _JobSectionHeader extends StatelessWidget {
-  const _JobSectionHeader({
-    required this.title,
-    required this.count,
-  });
+  const _JobSectionHeader({required this.title, required this.count});
 
   final String title;
   final int? count;
@@ -206,15 +198,20 @@ class _JobTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = context.l10n;
     final undo = UndoPayload.tryFromJobPayload(job.payload);
-    final subtitle = StringBuffer(job.type.name);
+    final subtitle = StringBuffer(l10n.jobType(job.type.name));
     if (job.payload['filePath'] case final path?) {
-      subtitle.write(' • $path');
+      // Unicode directional isolates keep filesystem paths readable when
+      // surrounded by Persian text, without changing the app's RTL layout.
+      subtitle.write(' • \u2066$path\u2069');
     }
     if (undo != null) {
-      subtitle.write('\n${undo.operation.name}: ${undo.beforePath}');
+      subtitle.write(
+        '\n${undo.operation.name}: \u2066${undo.beforePath}\u2069',
+      );
       if (undo.beforePath != undo.afterPath) {
-        subtitle.write(' → ${undo.afterPath}');
+        subtitle.write(' → \u2066${undo.afterPath}\u2069');
       }
     }
     if (job.errorMessage case final err?) {
@@ -226,7 +223,9 @@ class _JobTile extends StatelessWidget {
       color: emphasizeUndo ? theme.colorScheme.tertiaryContainer : null,
       child: ListTile(
         isThreeLine: true,
-        title: Text('${job.id.substring(0, 8)}… • ${job.status.name}'),
+        title: Text(
+          '${job.id.substring(0, 8)}… • ${l10n.jobStatus(job.status.name)}',
+        ),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -243,28 +242,28 @@ class _JobTile extends StatelessWidget {
                   ? FilledButton.tonalIcon(
                       onPressed: onUndo,
                       icon: const Icon(Icons.undo),
-                      label: const Text('Undo'),
+                      label: Text(l10n.undo),
                     )
                   : IconButton(
-                      tooltip: 'Undo',
+                      tooltip: l10n.undo,
                       onPressed: onUndo,
                       icon: const Icon(Icons.undo),
                     ),
             if (onPause != null)
               IconButton(
-                tooltip: 'Pause',
+                tooltip: l10n.pause,
                 onPressed: onPause,
                 icon: const Icon(Icons.pause_circle_outline),
               ),
             if (onResume != null)
               IconButton(
-                tooltip: 'Resume',
+                tooltip: l10n.resume,
                 onPressed: onResume,
                 icon: const Icon(Icons.play_circle_outline),
               ),
             if (onCancel != null)
               IconButton(
-                tooltip: 'Cancel',
+                tooltip: l10n.cancel,
                 onPressed: onCancel,
                 icon: const Icon(Icons.cancel_outlined),
               ),

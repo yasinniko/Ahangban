@@ -28,6 +28,61 @@ class AppLocalizations {
   String get persian => isPersian ? 'فارسی' : 'Persian';
   String get appearance => isPersian ? 'ظاهر' : 'Appearance';
 
+  // Dashboard and operations queue copy. Keep these centralized so both
+  // desktop and compact layouts use the same terminology.
+  String get dashboard => isPersian ? 'داشبورد' : 'Dashboard';
+  String get dashboardDescription => isPersian
+      ? 'سلامت کتابخانه و فعالیت صف عملیات در یک نگاه.'
+      : 'Library health and queue activity at a glance.';
+  String get quickLinks => isPersian ? 'دسترسی سریع' : 'Quick links';
+  String get totalSongs => isPersian ? 'تعداد آهنگ‌ها' : 'Total Songs';
+  String get missingTags => isPersian ? 'برچسب‌های ناقص' : 'Missing Tags';
+  String get corruptedFiles => isPersian ? 'فایل‌های خراب' : 'Corrupted Files';
+  String get duplicateGroups =>
+      isPersian ? 'گروه‌های تکراری' : 'Duplicate Groups';
+  String get pendingJobs => isPersian ? 'عملیات در انتظار' : 'Pending Jobs';
+  String get activeJobs => isPersian ? 'عملیات فعال' : 'Active Jobs';
+  String jobsSummary(int completed, int failed) => isPersian
+      ? '$completed تکمیل‌شده · $failed ناموفق'
+      : '$completed done · $failed failed';
+  String failedToLoadStats(Object error) => isPersian
+      ? 'بارگذاری آمار ناموفق بود: $error'
+      : 'Failed to load stats: $error';
+  String get undoReady => isPersian ? 'آماده بازگردانی' : 'UNDO READY';
+  String get organizationHistory =>
+      isPersian ? 'تاریخچه سازمان‌دهی' : 'ORGANIZATION HISTORY';
+  String get noJobsYet => isPersian
+      ? 'هنوز عملیاتی وجود ندارد. برای افزودن کار، یک کتابخانه را اسکن کنید.'
+      : 'No jobs yet. Scan a library to enqueue work.';
+  String jobStatus(String status) => isPersian
+      ? <String, String>{
+              'pending': 'در انتظار',
+              'running': 'در حال اجرا',
+              'paused': 'متوقف‌شده',
+              'failed': 'ناموفق',
+              'completed': 'تکمیل‌شده',
+              'cancelled': 'لغوشده',
+            }[status] ??
+            status
+      : status.toUpperCase();
+  String jobType(String type) => isPersian
+      ? <String, String>{
+              'libraryScan': 'اسکن کتابخانه',
+              'metadataEnrichment': 'تکمیل فراداده',
+              'fingerprintGeneration': 'ساخت اثر انگشت',
+              'artworkFetch': 'دریافت تصویر',
+              'tagWrite': 'نوشتن برچسب',
+              'audioParse': 'تحلیل صوت',
+              'fileOrganize': 'سازمان‌دهی فایل',
+              'undo': 'بازگردانی',
+            }[type] ??
+            type
+      : type;
+  String get undo => isPersian ? 'بازگردانی' : 'Undo';
+  String get pause => isPersian ? 'توقف' : 'Pause';
+  String get resume => isPersian ? 'ادامه' : 'Resume';
+  String get cancel => isPersian ? 'لغو' : 'Cancel';
+
   static const supportedLocales = [Locale('en'), Locale('fa')];
 
   static String normalizeLocale(String value) =>
