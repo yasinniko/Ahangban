@@ -149,27 +149,64 @@ fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String>
 
 #[cfg(windows)]
 fn rename_no_replace(src: &Path, dest: &Path) -> std::io::Result<()> {
+    use std::ffi::c_void;
     use std::os::windows::ffi::OsStrExt;
+    use std::os::windows::fs::OpenOptionsExt;
+    use std::os::windows::io::AsRawHandle;
+
+    #[repr(C)]
+    struct AttributeTagInfo { attributes: u32, tag: u32 }
+    #[repr(C)]
+    struct RenameInfo {
+        flags: u32,
+        root: *mut c_void,
+        name_length: u32,
+        name: [u16; 1],
+    }
     #[link(name = "kernel32")]
     extern "system" {
-        fn MoveFileExW(existing: *const u16, new: *const u16, flags: u32) -> i32;
+        fn GetFileInformationByHandleEx(handle: *mut c_void, class: i32, info: *mut c_void, size: u32) -> i32;
+        fn SetFileInformationByHandle(handle: *mut c_void, class: i32, info: *const c_void, size: u32) -> i32;
     }
-    fn wide(path: &Path) -> std::io::Result<Vec<u16>> {
-        let mut value: Vec<u16> = path.as_os_str().encode_wide().collect();
-        if value.contains(&0) {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "interior NUL"));
+
+    // Open the final component without following a reparse point. Deny
+    // concurrent writes and deletes while the handle identifies the source.
+    let file = fs::OpenOptions::new()
+        .access_mode(0x0001_0000 | 0x80) // DELETE | FILE_READ_ATTRIBUTES
+        .share_mode(1) // FILE_SHARE_READ
+        .custom_flags(0x0020_0000) // FILE_FLAG_OPEN_REPARSE_POINT
+        .open(src)?;
+    let handle = file.as_raw_handle();
+    let mut attributes = AttributeTagInfo { attributes: 0, tag: 0 };
+    if unsafe { GetFileInformationByHandleEx(handle, 9, (&mut attributes as *mut AttributeTagInfo).cast(), std::mem::size_of::<AttributeTagInfo>() as u32) } == 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    if !file.metadata()?.is_file() || attributes.attributes & 0x400 != 0 {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "source is not a regular non-reparse file"));
+    }
+    let absolute = std::path::absolute(dest)?;
+    let name: Vec<u16> = absolute.as_os_str().encode_wide().collect();
+    if name.contains(&0) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "interior NUL"));
+    }
+    let offset = std::mem::offset_of!(RenameInfo, name);
+    let bytes = name.len().checked_mul(2).and_then(|n| n.checked_add(offset))
+        .and_then(|n| u32::try_from(n).ok())
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "destination too long"))?;
+    // usize storage provides the alignment required by RenameInfo.
+    let mut storage = vec![0usize; (bytes as usize).div_ceil(std::mem::size_of::<usize>())];
+    let info = storage.as_mut_ptr().cast::<RenameInfo>();
+    unsafe {
+        (*info).flags = 0; // ReplaceIfExists = FALSE
+        (*info).root = std::ptr::null_mut();
+        (*info).name_length = (bytes as usize - offset) as u32;
+        std::ptr::copy_nonoverlapping(name.as_ptr(), storage.as_mut_ptr().cast::<u8>().add(offset).cast::<u16>(), name.len());
+        // FileRenameInfo renames the opened file, not a fresh source lookup.
+        if SetFileInformationByHandle(handle, 3, info.cast(), bytes) == 0 {
+            return Err(std::io::Error::last_os_error());
         }
-        value.push(0);
-        Ok(value)
     }
-    let src = wide(src)?;
-    let dest = wide(dest)?;
-    // No REPLACE_EXISTING or COPY_ALLOWED flags.
-    if unsafe { MoveFileExW(src.as_ptr(), dest.as_ptr(), 0) } == 0 {
-        Err(std::io::Error::last_os_error())
-    } else {
-        Ok(())
-    }
+    Ok(())
 }
 
 #[cfg(all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64"))]
@@ -354,6 +391,21 @@ mod tests {
         move_file_atomic_inner(src.to_str().unwrap(), dest.to_str().unwrap()).unwrap();
         assert!(!src.exists());
         assert_eq!(fs::read(&dest).unwrap(), b"source");
+        fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn move_refuses_source_with_open_writer() {
+        let dir = fixture("writer");
+        let src = dir.join("source.mp3");
+        let dest = dir.join("destination.mp3");
+        fs::write(&src, b"source").unwrap();
+        let writer = fs::OpenOptions::new().write(true).open(&src).unwrap();
+        assert!(move_file_atomic_inner(src.to_str().unwrap(), dest.to_str().unwrap()).is_err());
+        assert_eq!(fs::read(&src).unwrap(), b"source");
+        assert!(!dest.exists());
+        drop(writer);
         fs::remove_dir_all(dir).unwrap();
     }
 
