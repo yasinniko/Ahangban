@@ -172,6 +172,31 @@ jobs:
             dist/windows/Ahangban-Setup.exe
             dist/windows/Ahangban-Portable.zip
             dist/windows/SHA256SUMS
+      - name: Windows portable ZIP launch smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $portableRoot = Join-Path $env:RUNNER_TEMP 'ahangban-portable-smoke'
+          $portableProfile = Join-Path $env:RUNNER_TEMP 'ahangban-portable-profile'
+          New-Item -ItemType Directory -Force $portableRoot, $portableProfile | Out-Null
+          Expand-Archive -LiteralPath dist/windows/Ahangban-Portable.zip -DestinationPath $portableRoot -Force
+          $portableExe = Join-Path $portableRoot 'Ahangban/ahangban.exe'
+          if (!(Test-Path -LiteralPath $portableExe)) { throw "Portable archive executable missing: $portableExe" }
+          python scripts/packaging/upgrade_fixture.py --profile $portableProfile --platform windows prepare
+          if ($LASTEXITCODE -ne 0) { throw "Portable fixture preparation failed with exit code $LASTEXITCODE" }
+          $savedAppData = $env:APPDATA; $savedTemp = $env:TEMP; $savedTmp = $env:TMP
+          $portableProcess = $null
+          try {
+            $env:APPDATA = $portableProfile; $env:TEMP = $portableProfile; $env:TMP = $portableProfile
+            $portableProcess = Start-Process -WindowStyle Hidden -FilePath $portableExe -PassThru
+            Start-Sleep -Seconds 10
+            if ($portableProcess.HasExited) { throw "Portable application exited with code $($portableProcess.ExitCode)" }
+            python scripts/packaging/upgrade_fixture.py --profile $portableProfile --platform windows verify
+            if ($LASTEXITCODE -ne 0) { throw "Portable schema verification failed with exit code $LASTEXITCODE" }
+          } finally {
+            if ($portableProcess -and !$portableProcess.HasExited) { Stop-Process -Id $portableProcess.Id -Force -Wait }
+            $env:APPDATA = $savedAppData; $env:TEMP = $savedTemp; $env:TMP = $savedTmp
+          }
       - name: Windows independent R003-to-R005 and R004-to-R005 upgrades
         if: runner.os == 'Windows'
         shell: pwsh
