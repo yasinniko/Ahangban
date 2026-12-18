@@ -258,9 +258,9 @@ mod reference_comparison {
     #[ignore = "requires FFmpeg with libchromaprint"]
     fn compare_ffmpeg_chromaprint() {
         let mut mismatches = Vec::new();
-        for (rate, channels, variant) in [(11025, 1, 0), (22050, 1, 0), (44100, 2, 1)] {
+        for (rate, channels, variant) in [(11025, 1, 0), (11025, 2, 0), (22050, 1, 0), (44100, 2, 1)] {
             let stem =
-                std::env::temp_dir().join(format!("ahangban-cp-{}-{variant}", std::process::id()));
+                std::env::temp_dir().join(format!("ahangban-cp-{}-{rate}-{channels}-{variant}", std::process::id()));
             let wav = stem.with_extension("wav");
             let flac = stem.with_extension("flac");
             std::fs::write(&wav, synthetic_wav(rate, channels, variant)).unwrap();
