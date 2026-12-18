@@ -24,3 +24,14 @@ evidence of physical power loss or storage-device failure. The marker flush is
 only a process-level observation aid; it is not a claim about storage hardware
 durability. The child is kept alive with an active timer until the parent
 terminates it; it does not exit through normal shutdown.
+
+## Instance lease evidence
+
+The same test file also runs a separate owner/contender scenario with
+`AppDatabase()` and isolated `APPDATA`/`LOCALAPPDATA` (Windows) or
+`XDG_DATA_HOME` (Linux) plus temporary directories. The owner performs a real
+query and holds the production file lease. A contender started against the
+same profile reports `lock-failure:FileSystemException` with the OS lock error;
+after the owner is forcibly terminated, a fresh contender completes a real
+query and reports `contender-success`. This is a process-lease check, not a
+physical power-loss test.

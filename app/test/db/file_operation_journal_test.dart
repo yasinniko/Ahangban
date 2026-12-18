@@ -6,6 +6,45 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
+String _dartExecutable() {
+  final dartName = Platform.isWindows ? 'dart.exe' : 'dart';
+  final dartSdk = Platform.environment['DART_SDK'];
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  if (dartSdk != null) return p.join(dartSdk, 'bin', dartName);
+  if (flutterRoot != null) {
+    return p.join(flutterRoot, 'bin', 'cache', 'dart-sdk', 'bin', dartName);
+  }
+  return p.join(
+    p.dirname(Platform.resolvedExecutable),
+    '..',
+    '..',
+    '..',
+    '..',
+    '..',
+    'bin',
+    'cache',
+    'dart-sdk',
+    'bin',
+    dartName,
+  );
+}
+
+Future<void> _waitForMarker(
+  File marker,
+  StringBuffer stdout,
+  StringBuffer stderr,
+) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 30));
+  while (!await marker.exists()) {
+    if (DateTime.now().isAfter(deadline)) {
+      fail(
+        'child did not publish ${marker.path} (stdout=$stdout stderr=$stderr)',
+      );
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  }
+}
+
 void main() {
   test(
     'quarantine inspection observes source and destination aliases',
@@ -143,30 +182,19 @@ void main() {
       final media = File(p.join(root.path, 'media.wav'))
         ..writeAsStringSync('preserve');
       final marker = File(p.join(root.path, 'database-committed.marker'));
-      final dartName = Platform.isWindows ? 'dart.exe' : 'dart';
-      final dartSdk = Platform.environment['DART_SDK'];
-      final flutterRoot = Platform.environment['FLUTTER_ROOT'];
-      final dartExecutable = dartSdk != null
-          ? p.join(dartSdk, 'bin', dartName)
-          : flutterRoot != null
-          ? p.join(flutterRoot, 'bin', 'cache', 'dart-sdk', 'bin', dartName)
-          : p.join(
-              p.dirname(Platform.resolvedExecutable),
-              '..',
-              '..',
-              '..',
-              '..',
-              '..',
-              'bin',
-              'cache',
-              'dart-sdk',
-              'bin',
-              dartName,
-            );
+      final dartExecutable = _dartExecutable();
       final child = await Process.start(
         dartExecutable,
-        ['tool/journal_crash_child.dart', disk.path, media.path, marker.path],
+        [
+          'tool/journal_crash_child.dart',
+          disk.path,
+          media.path,
+          marker.path,
+        ],
         workingDirectory: Directory.current.path,
+        environment: Platform.isLinux
+            ? {...Platform.environment, 'LD_PRELOAD': 'libsqlite3.so.0'}
+            : null,
         runInShell: false,
       );
       var childTerminated = false;
@@ -174,7 +202,7 @@ void main() {
         if (!childTerminated) {
           child.kill(ProcessSignal.sigkill);
         }
-        await child.exitCode;
+        await child.exitCode.timeout(const Duration(seconds: 5));
       });
       final childStdout = StringBuffer();
       final childStderr = StringBuffer();
@@ -214,6 +242,71 @@ void main() {
         FileOperationPhase.executing,
       );
       expect(await media.readAsString(), 'preserve');
+    },
+  );
+
+  test(
+    'database lease blocks a second process until owner termination',
+    timeout: const Timeout(Duration(minutes: 2)),
+    () async {
+      final root = await Directory.systemTemp.createTemp('ahangban-lease-');
+      addTearDown(() => root.delete(recursive: true));
+      final profile = Directory(p.join(root.path, 'profile'))
+        ..createSync(recursive: true);
+      final marker = (String name) => File(p.join(root.path, name));
+      final dartExecutable = _dartExecutable();
+      final environment = Map<String, String>.from(Platform.environment);
+      if (Platform.isWindows) {
+        environment['APPDATA'] = profile.path;
+        environment['LOCALAPPDATA'] = profile.path;
+        environment['TEMP'] = root.path;
+        environment['TMP'] = root.path;
+      } else if (Platform.isLinux) {
+        environment['XDG_DATA_HOME'] = profile.path;
+        environment['TMPDIR'] = root.path;
+        environment['LD_PRELOAD'] = 'libsqlite3.so.0';
+      }
+      Future<Process> start(String mode, File output) => Process.start(
+        dartExecutable,
+        [
+          'tool/database_instance_child.dart',
+          mode,
+          output.path,
+          profile.path,
+        ],
+        workingDirectory: Directory.current.path,
+        environment: environment,
+        runInShell: false,
+      );
+      final ownerMarker = marker('owner.marker');
+      final owner = await start('owner', ownerMarker);
+      final ownerOut = StringBuffer();
+      final ownerErr = StringBuffer();
+      owner.stdout.transform(systemEncoding.decoder).listen(ownerOut.write);
+      owner.stderr.transform(systemEncoding.decoder).listen(ownerErr.write);
+      addTearDown(() async {
+        owner.kill(ProcessSignal.sigkill);
+        await owner.exitCode.timeout(const Duration(seconds: 5));
+      });
+      await _waitForMarker(ownerMarker, ownerOut, ownerErr);
+
+      final blockedMarker = marker('blocked.marker');
+      final blocked = await start('contender', blockedMarker);
+      final blockedOut = StringBuffer();
+      final blockedErr = StringBuffer();
+      blocked.stdout.transform(systemEncoding.decoder).listen(blockedOut.write);
+      blocked.stderr.transform(systemEncoding.decoder).listen(blockedErr.write);
+      final blockedExit = await blocked.exitCode;
+      expect(blockedExit, 0, reason: '$blockedOut $blockedErr');
+      final blockedResult = await blockedMarker.readAsString();
+      expect(blockedResult, startsWith('lock-failure:FileSystemException:'));
+
+      expect(owner.kill(ProcessSignal.sigkill), isTrue);
+      await owner.exitCode;
+      final afterMarker = marker('after.marker');
+      final after = await start('contender', afterMarker);
+      expect(await after.exitCode, 0);
+      expect(await afterMarker.readAsString(), 'contender-success\n');
     },
   );
 
