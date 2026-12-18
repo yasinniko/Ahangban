@@ -2,9 +2,11 @@
 
 | Workstream | Checkpoint | Open |
 | --- | --- | --- |
-| A | Startup finalizes recorded database commits. Windows no-replace rename uses an open source handle. | Cross-volume transfer, paired sidecars, handle-pinned identity, inconsistent filesystem/index repair, disk-full and locked-file fault tests |
-| B | Cooperative native integrity-job cancellation. FLAC inspection reads large metadata blocks without loading their bodies. | Measured cancellation latency, Opus viability, broader Chromaprint and AcoustID validation, more embedded tags, adversarial and bounded-memory evidence |
-| C | Stat-based incremental scans with explicit full recheck. English and Persian dashboard and queue screens captured on Windows. | Missing-file handling, playback, artwork, Recovery Center, design system, and complete bilingual coverage |
-| D | R005 has separate clean and legacy-schema checks plus direct historical installer scenarios. Four-size benchmark and dependency inventory recorded. | Check CI evidence for historical installers. Forced termination and physical power loss as distinct gates, full decode and queue benchmark, distribution obligations and independent release audit remain open. |
+| A | Startup finalizes recorded database commits. Windows no-replace rename uses an open source handle. The bilingual Recovery Center lists unfinished phases and shows point-in-time file evidence on request. | Cross-volume transfer, paired sidecars, filesystem and index reconciliation, remaining source and ancestor races, disk-full fault injection and recovery across every phase |
+| B | Native cooperative integrity-job cancellation and bounded FLAC metadata inspection. An opt-in Windows WAV measurement documents cancellation at a synchronized native checkpoint. Reference parity holds on synthetic 11025 Hz mono WAV and FLAC. | End-to-end and worst-case cancellation latency, Opus viability, Chromaprint mismatches on higher-rate fixtures and AcoustID validation, more embedded tags, adversarial and bounded-memory evidence |
+| C | Stat-based incremental scans, explicit full recheck, and non-destructive reporting of missing indexed files after a successful scan. English and Persian Dashboard and Operations Queue screens captured on Windows. | Playback, artwork, remaining library and settings workflows, complete bilingual coverage and design system |
+| D | Windows and Linux CI passed on `93f5275`, including clean startup, synthetic migration, and separate direct R003 and R004 upgrades. Four-size benchmark and license inventory recorded. The Windows child-termination test passes locally after a recorded database commit. | Multi-instance, remaining fault and performance measurements, distribution obligations and independent release audit |
 
-Phase-marker finalization is deliberately narrower than automatic filesystem recovery. The R005 package workflow remains a preview.
+Phase-marker finalization updates the journal. Earlier phases can be inspected in the Recovery Center. The CI builds are previews.
+
+[Verified installation and upgrade evidence](R005-TEST-EVIDENCE.md) · [Recovery contract](R005-RECOVERY.md) · [Native WAV cancellation](R005-CANCELLATION.md) · [Chromaprint comparisons](R005-CHROMAPRINT.md)

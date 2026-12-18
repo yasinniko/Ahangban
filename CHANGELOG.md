@@ -2,7 +2,7 @@
 
 ## R005 integration preview
 
-- Finalize recorded database-committed file operations at startup and preserve earlier phases for inspection.
+- Finalize recorded database-committed file operations at startup and expose earlier phases through the bilingual Recovery Center.
 - Pin the source handle during same-volume Windows moves and keep the no-replace rule.
 - Cancel native audio integrity jobs cooperatively and inspect large FLAC metadata blocks without loading their contents.
 - Skip unchanged media during library scans, allow a full recheck, and report missing indexed files after a successful scan while retaining their library records.
