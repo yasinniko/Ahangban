@@ -276,6 +276,48 @@ mod reference_comparison {
                 "{}",
                 String::from_utf8_lossy(&conversion.stderr)
             );
+            let normalized = stem.with_extension("normalized.wav");
+            let conversion = Command::new("ffmpeg")
+                .args(["-v", "error", "-y", "-i"])
+                .arg(&wav)
+                .args(["-ar", "11025", "-ac", "1", "-c:a", "pcm_s16le"])
+                .arg(&normalized)
+                .output()
+                .unwrap();
+            assert!(
+                conversion.status.success(),
+                "{}",
+                String::from_utf8_lossy(&conversion.stderr)
+            );
+            let original_reference = Command::new("ffmpeg")
+                .args(["-v", "error", "-i"])
+                .arg(&wav)
+                .args(["-f", "chromaprint", "-algorithm", "1", "-"])
+                .output()
+                .unwrap();
+            assert!(original_reference.status.success());
+            let normalized_reference = Command::new("ffmpeg")
+                .args(["-v", "error", "-i"])
+                .arg(&normalized)
+                .args(["-f", "chromaprint", "-algorithm", "1", "-"])
+                .output()
+                .unwrap();
+            assert!(normalized_reference.status.success());
+            let normalize = |bytes: Vec<u8>| {
+                String::from_utf8(bytes)
+                    .unwrap()
+                    .trim()
+                    .trim_end_matches('=')
+                    .replace('+', "-")
+                    .replace('/', "_")
+            };
+            let original_reference = normalize(original_reference.stdout);
+            let normalized_reference = normalize(normalized_reference.stdout);
+            let normalized_local =
+                generate_acoustic_fingerprint(normalized.to_string_lossy().into_owned()).unwrap();
+            println!("rate={rate} normalized_local_matches_normalized_reference={} normalized_reference_matches_original_reference={}",
+                normalized_local.fingerprint == normalized_reference, normalized_reference == original_reference);
+            std::fs::remove_file(normalized).unwrap();
             for path in [&wav, &flac] {
                 let output = Command::new("ffmpeg")
                     .args(["-v", "error", "-i"])
