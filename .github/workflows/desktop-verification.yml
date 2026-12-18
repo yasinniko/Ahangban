@@ -194,7 +194,10 @@ jobs:
             python scripts/packaging/upgrade_fixture.py --profile $portableProfile --platform windows verify
             if ($LASTEXITCODE -ne 0) { throw "Portable schema verification failed with exit code $LASTEXITCODE" }
           } finally {
-            if ($portableProcess -and !$portableProcess.HasExited) { Stop-Process -Id $portableProcess.Id -Force -Wait }
+            if ($portableProcess -and !$portableProcess.HasExited) {
+              Stop-Process -Id $portableProcess.Id -Force
+              if (!$portableProcess.WaitForExit(10000)) { throw 'Portable application did not terminate within cleanup timeout' }
+            }
             $env:APPDATA = $savedAppData; $env:TEMP = $savedTemp; $env:TMP = $savedTmp
           }
       - name: Windows independent R003-to-R005 and R004-to-R005 upgrades
