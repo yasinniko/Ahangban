@@ -68,6 +68,9 @@ void main() {
       ).run()).getOrElse((f) => throw StateError(f.message)),
       0,
     );
+    final original = (await library.findSongByFilePath(file.path).run())
+        .getOrElse((f) => throw StateError(f.message))!;
+    await library.upsertSong(original.copyWith(durationMs: 123, acousticFingerprintId: 'old')).run();
     await file.writeAsString('changed audio content');
     expect(
       (await scan(
