@@ -203,3 +203,116 @@ mod tests {
         std::fs::remove_file(path).unwrap();
     }
 }
+
+#[cfg(test)]
+// Opt-in parity probe. FFmpeg 8.0 with libchromaprint, algorithm 1.
+// On the measured Windows build 11025 Hz mono matched for WAV/FLAC.
+// 22050 Hz mono and 44100 Hz stereo differed for both formats. The
+// native and reference resampling/downmix paths may differ. The exact
+// cause has not been isolated. This probe fails on any mismatch.
+// Run: cargo test --lib compare_ffmpeg_chromaprint -- --ignored --nocapture --test-threads=1
+mod reference_comparison {
+    use super::*;
+    use std::process::Command;
+
+    // Integer-only synthesis keeps the input identical across platforms.
+    fn synthetic_wav(rate: u32, channels: u16, variant: u32) -> Vec<u8> {
+        let frames = rate * 20;
+        let size = frames * u32::from(channels) * 2;
+        let mut wav = Vec::new();
+        wav.extend_from_slice(b"RIFF");
+        wav.extend_from_slice(&(36 + size).to_le_bytes());
+        wav.extend_from_slice(b"WAVEfmt ");
+        wav.extend_from_slice(&16u32.to_le_bytes());
+        wav.extend_from_slice(&1u16.to_le_bytes());
+        wav.extend_from_slice(&channels.to_le_bytes());
+        wav.extend_from_slice(&rate.to_le_bytes());
+        wav.extend_from_slice(&(rate * u32::from(channels) * 2).to_le_bytes());
+        wav.extend_from_slice(&(channels * 2).to_le_bytes());
+        wav.extend_from_slice(&16u16.to_le_bytes());
+        wav.extend_from_slice(b"data");
+        wav.extend_from_slice(&size.to_le_bytes());
+        let mut phase = 0u32;
+        for i in 0..frames {
+            let note = if variant == 0 {
+                [262, 392, 330, 440, 294, 349][((i / (rate / 3)) % 6) as usize]
+            } else {
+                [110, 165, 220, 147, 196][((i / (rate / 2)) % 5) as usize]
+            };
+            phase = (phase + note * 65536 / rate) & 65535;
+            let triangle = (phase as i32 - 32768).abs() - 16384;
+            let harmonic = (((phase * (variant + 2)) & 65535) as i32 - 32768).abs() - 16384;
+            for channel in 0..channels {
+                let sample = if channel == 0 {
+                    triangle + harmonic / 3
+                } else {
+                    triangle / 2 - harmonic / 2
+                };
+                wav.extend_from_slice(&(sample as i16).to_le_bytes());
+            }
+        }
+        wav
+    }
+
+    #[test]
+    #[ignore = "requires FFmpeg with libchromaprint"]
+    fn compare_ffmpeg_chromaprint() {
+        let mut mismatches = Vec::new();
+        for (rate, channels, variant) in [(11025, 1, 0), (22050, 1, 0), (44100, 2, 1)] {
+            let stem =
+                std::env::temp_dir().join(format!("ahangban-cp-{}-{variant}", std::process::id()));
+            let wav = stem.with_extension("wav");
+            let flac = stem.with_extension("flac");
+            std::fs::write(&wav, synthetic_wav(rate, channels, variant)).unwrap();
+            let conversion = Command::new("ffmpeg")
+                .args(["-v", "error", "-y", "-i"])
+                .arg(&wav)
+                .args(["-c:a", "flac"])
+                .arg(&flac)
+                .output()
+                .unwrap();
+            assert!(
+                conversion.status.success(),
+                "{}",
+                String::from_utf8_lossy(&conversion.stderr)
+            );
+            for path in [&wav, &flac] {
+                let output = Command::new("ffmpeg")
+                    .args(["-v", "error", "-i"])
+                    .arg(path)
+                    .args(["-map", "0:a:0", "-f", "chromaprint", "-algorithm", "1", "-"])
+                    .output()
+                    .unwrap();
+                assert!(
+                    output.status.success(),
+                    "{}",
+                    String::from_utf8_lossy(&output.stderr)
+                );
+                let reference = String::from_utf8(output.stdout)
+                    .unwrap()
+                    .trim()
+                    .trim_end_matches('=')
+                    .replace('+', "-")
+                    .replace('/', "_");
+                let local =
+                    generate_acoustic_fingerprint(path.to_string_lossy().into_owned()).unwrap();
+                let equal = local.fingerprint == reference;
+                println!("rate={rate} channels={channels} format={} equal={equal} local_len={} reference_len={} duration={}",
+                    path.extension().unwrap().to_string_lossy(), local.fingerprint.len(), reference.len(), local.duration_secs);
+                if !equal {
+                    mismatches.push(format!(
+                        "{path:?}: first differing byte {:?}",
+                        local
+                            .fingerprint
+                            .bytes()
+                            .zip(reference.bytes())
+                            .position(|(a, b)| a != b)
+                    ));
+                }
+            }
+            std::fs::remove_file(wav).unwrap();
+            std::fs::remove_file(flac).unwrap();
+        }
+        assert!(mismatches.is_empty(), "{}", mismatches.join("\n"));
+    }
+}
