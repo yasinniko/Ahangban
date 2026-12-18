@@ -68,6 +68,16 @@ void main() {
       ).run()).getOrElse((f) => throw StateError(f.message)),
       0,
     );
+    expect(
+      (await scan(dir.path, force: true).run())
+          .getOrElse((f) => throw StateError(f.message)),
+      1,
+    );
+    expect(
+      (await executor.processPending().run())
+          .getOrElse((f) => throw StateError(f.message)),
+      1,
+    );
     final original = (await library.findSongByFilePath(file.path).run())
         .getOrElse((f) => throw StateError(f.message))!;
     await library.upsertSong(original.copyWith(durationMs: 123, acousticFingerprintId: 'old')).run();

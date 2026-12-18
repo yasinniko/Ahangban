@@ -31,7 +31,7 @@ class ScanAndEnqueueUseCase {
   final Uuid _uuid = const Uuid();
 
   /// Returns the number of parse jobs enqueued.
-  AppTask<int> call(String rootPath) {
+  AppTask<int> call(String rootPath, {bool force = false}) {
     return TaskEither.tryCatch(
       () async {
         final stopwatch = Stopwatch()..start();
@@ -39,7 +39,7 @@ class ScanAndEnqueueUseCase {
 
         await for (final file in _scanner.scan(rootPath)) {
           final evidence = _evidence;
-          if (evidence != null) {
+          if (!force && evidence != null) {
             final stamp = await ScanFileStamp.read(file.path);
             final stored = await evidence.readScanEvidence(file.path).run();
             final previous = stored.match(

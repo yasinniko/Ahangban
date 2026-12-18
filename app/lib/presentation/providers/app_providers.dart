@@ -425,7 +425,7 @@ class ScanController extends Notifier<ScanState> {
     return const ScanState();
   }
 
-  Future<void> startScan(String rootPath) async {
+  Future<void> startScan(String rootPath, {bool force = false}) async {
     if (state.isScanning || state.isCancelling) {
       return;
     }
@@ -463,7 +463,7 @@ class ScanController extends Notifier<ScanState> {
 
     // 2. Run ScanAndEnqueueUseCase
     final useCase = ref.read(scanAndEnqueueUseCaseProvider);
-    final scanResult = await useCase(trimmed).run();
+    final scanResult = await useCase(trimmed, force: force).run();
     if (!_isMounted || _currentSessionId != sessionId) {
       return;
     }

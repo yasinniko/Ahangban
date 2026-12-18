@@ -1,3 +1,4 @@
+import 'package:app/presentation/localization/app_localizations.dart';
 import 'package:app/presentation/providers/app_providers.dart';
 import 'package:app/presentation/providers/settings_providers.dart';
 import 'package:flutter/material.dart';
@@ -12,6 +13,7 @@ class LibraryPage extends ConsumerStatefulWidget {
 }
 
 class _LibraryPageState extends ConsumerState<LibraryPage> {
+  bool _recheckAll = false;
   final _controller = ScrollController();
   final _pathController = TextEditingController();
   final _queryController = TextEditingController();
@@ -93,7 +95,7 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                           : () {
                               ref
                                   .read(scanNotifierProvider.notifier)
-                                  .startScan(_pathController.text);
+                                  .startScan(_pathController.text, force: _recheckAll);
                             },
                       icon: const Icon(Icons.search),
                       label: const Text('Scan'),
@@ -119,6 +121,20 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                       ),
                     ],
                   ],
+                ),
+                SwitchListTile(
+                  key: const Key('recheckAllFilesSwitch'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(AppLocalizations.of(context).isPersian
+                      ? 'بررسی دوباره همه فایل‌ها'
+                      : 'Recheck all files'),
+                  subtitle: Text(AppLocalizations.of(context).isPersian
+                      ? 'فراداده همه فایل‌ها دوباره خوانده می‌شود.'
+                      : 'Read metadata again for every file.'),
+                  value: _recheckAll,
+                  onChanged: scanState.isScanning || scanState.isCancelling
+                      ? null
+                      : (value) => setState(() => _recheckAll = value),
                 ),
                 if (scanState.isScanning || scanState.enqueuedCount > 0) ...[
                   const SizedBox(height: 8),
