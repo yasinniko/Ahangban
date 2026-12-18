@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `base64_url_no_padding`
+// These functions are ignored because they are not marked as `pub`: `base64_url_no_padding`, `fingerprint_with_flag`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Day-1 audio parsing probe for Phase 1 foundation.
@@ -20,6 +20,14 @@ Future<AcousticFingerprintResult> generateAcousticFingerprint({
   required String path,
 }) => RustLib.instance.api.crateApiAudioParserGenerateAcousticFingerprint(
   path: path,
+);
+
+Future<AcousticFingerprintResult> fingerprintAudioOperation({
+  required String path,
+  required BigInt operationId,
+}) => RustLib.instance.api.crateApiAudioParserFingerprintAudioOperation(
+  path: path,
+  operationId: operationId,
 );
 
 /// Locally generated Chromaprint fingerprint and measured decoded duration.

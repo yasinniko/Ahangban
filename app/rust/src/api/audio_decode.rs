@@ -14,8 +14,17 @@ use symphonia::core::probe::Hint;
 /// signed 16-bit samples, their sample rate and channel count.
 pub(in crate::api) fn decode_file(
     path: &Path,
+    consume: impl FnMut(&[i16], u32, usize) -> Result<(), String>,
+) -> Result<DecodedInfo, String> {
+    decode_file_checked(path, None, consume)
+}
+
+pub(in crate::api) fn decode_file_checked(
+    path: &Path,
+    flag: Option<&std::sync::atomic::AtomicBool>,
     mut consume: impl FnMut(&[i16], u32, usize) -> Result<(), String>,
 ) -> Result<DecodedInfo, String> {
+    super::super::audio_cancel::check(flag)?;
     let mut file = File::open(path).map_err(|e| format!("open failed: {e}"))?;
     let mut header = [0u8; 12];
     let wav =
@@ -49,6 +58,7 @@ pub(in crate::api) fn decode_file(
     let mut samples: Option<SampleBuffer<i16>> = None;
     let mut sample_capacity = 0;
     loop {
+        super::super::audio_cancel::check(flag)?;
         let packet = match format.next_packet() {
             Ok(packet) => packet,
             Err(Error::IoError(e)) if e.kind() == ErrorKind::UnexpectedEof => break,
@@ -108,4 +118,24 @@ pub(in crate::api) struct DecodedInfo {
     pub sample_rate: u32,
     pub channels: usize,
     pub frames: u64,
+}
+
+#[cfg(test)]
+mod cancellation_tests {
+    use super::*;
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    #[test]
+    fn cancellation_during_decode_stops_next_packet() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/generated.flac");
+        let flag = AtomicBool::new(false);
+        let mut packets = 0;
+        let result = decode_file_checked(&path, Some(&flag), |_, _, _| {
+            packets += 1;
+            flag.store(true, Ordering::Release);
+            Ok(())
+        });
+        assert!(packets > 0);
+        assert!(matches!(result, Err(ref message) if message == "audio operation cancelled"));
+    }
 }

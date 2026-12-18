@@ -32,7 +32,12 @@ class AnalyzeAudioIntegrityUseCase {
     required this._inspect,
     required this._fingerprint,
     Uuid? uuid,
-  }) : _uuid = uuid ?? const Uuid();
+  }) : _uuid = uuid ?? const Uuid() {
+    _nativeCancellation = false;
+  }
+
+  bool get supportsNativeCancellation => _nativeCancellation;
+  bool _nativeCancellation = true;
 
   final IMusicLibraryRepository _library;
   final IIntegrityRepository _integrity;
@@ -44,13 +49,23 @@ class AnalyzeAudioIntegrityUseCase {
   AppTask<AudioAnalysis> call({
     required String songId,
     required String filePath,
+    BigInt? operationId,
+    bool Function()? isCancelled,
   }) {
     return TaskEither(() async {
       final stopwatch = Stopwatch()..start();
       late final AudioInspectionResult inspection;
       try {
-        inspection = await _inspect(path: filePath);
+        inspection = operationId == null
+            ? await _inspect(path: filePath)
+            : await inspectAudioOperation(
+                path: filePath,
+                operationId: operationId,
+              );
       } catch (error) {
+        if (isCancelled?.call() ?? false) {
+          return Left(const JobFailure('Audio operation cancelled'));
+        }
         return Left(
           CorruptionFailure(
             'Rust audio inspection crashed for $filePath',
@@ -74,11 +89,20 @@ class AnalyzeAudioIntegrityUseCase {
 
       String? fingerprint;
       try {
-        final fp = await _fingerprint(path: filePath);
+        final fp = operationId == null
+            ? await _fingerprint(path: filePath)
+            : await fingerprintAudioOperation(
+                path: filePath,
+                operationId: operationId,
+              );
         fingerprint = fp.fingerprint;
       } catch (_) {
         // Fingerprint is optional; integrity hash still proceeds.
         fingerprint = null;
+      }
+
+      if (isCancelled?.call() ?? false) {
+        return Left(const JobFailure('Audio operation cancelled'));
       }
 
       final analysis = AudioAnalysis(

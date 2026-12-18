@@ -3,6 +3,7 @@
 
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
+import 'api/audio_cancel.dart';
 import 'api/audio_inspector.dart';
 import 'api/audio_parser.dart';
 import 'api/tag_editor.dart';
@@ -68,7 +69,7 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
   String get codegenVersion => '2.12.0';
 
   @override
-  int get rustContentHash => -1735531390;
+  int get rustContentHash => -1355637744;
 
   static const kDefaultExternalLibraryLoaderConfig =
       ExternalLibraryLoaderConfig(
@@ -82,6 +83,14 @@ class RustLib extends BaseEntrypoint<RustLibApi, RustLibApiImpl, RustLibWire> {
 abstract class RustLibApi extends BaseApi {
   Future<AudioTags> crateApiTagEditorAudioTagsDefault();
 
+  void crateApiAudioCancelCancelAudioOperation({required BigInt id});
+
+  Future<AcousticFingerprintResult>
+  crateApiAudioParserFingerprintAudioOperation({
+    required String path,
+    required BigInt operationId,
+  });
+
   Future<AcousticFingerprintResult>
   crateApiAudioParserGenerateAcousticFingerprint({required String path});
 
@@ -93,6 +102,11 @@ abstract class RustLibApi extends BaseApi {
     required String path,
   });
 
+  Future<AudioInspectionResult> crateApiAudioInspectorInspectAudioOperation({
+    required String path,
+    required BigInt operationId,
+  });
+
   Future<String> crateApiTagEditorMoveFileAtomic({
     required String sourcePath,
     required String destinationPath,
@@ -101,6 +115,10 @@ abstract class RustLibApi extends BaseApi {
   Future<String> crateApiAudioParserParseAudioProbe({required String path});
 
   Future<AudioTags> crateApiTagEditorReadAudioTags({required String path});
+
+  BigInt crateApiAudioCancelRegisterAudioOperation();
+
+  void crateApiAudioCancelReleaseAudioOperation({required BigInt id});
 
   Future<String> crateApiTagEditorWriteAudioTagsAtomic({
     required String path,
@@ -144,6 +162,68 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "audio_tags_default", argNames: []);
 
   @override
+  void crateApiAudioCancelCancelAudioOperation({required BigInt id}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(id, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 2)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiAudioCancelCancelAudioOperationConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAudioCancelCancelAudioOperationConstMeta =>
+      const TaskConstMeta(
+        debugName: "cancel_audio_operation",
+        argNames: ["id"],
+      );
+
+  @override
+  Future<AcousticFingerprintResult>
+  crateApiAudioParserFingerprintAudioOperation({
+    required String path,
+    required BigInt operationId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_u_64(operationId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 3,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_acoustic_fingerprint_result,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiAudioParserFingerprintAudioOperationConstMeta,
+        argValues: [path, operationId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAudioParserFingerprintAudioOperationConstMeta =>
+      const TaskConstMeta(
+        debugName: "fingerprint_audio_operation",
+        argNames: ["path", "operationId"],
+      );
+
+  @override
   Future<AcousticFingerprintResult>
   crateApiAudioParserGenerateAcousticFingerprint({required String path}) {
     return handler.executeNormal(
@@ -154,7 +234,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 2,
+            funcId: 4,
             port: port_,
           );
         },
@@ -187,7 +267,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 3,
+            funcId: 5,
             port: port_,
           );
         },
@@ -214,7 +294,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 4,
+            funcId: 6,
             port: port_,
           );
         },
@@ -244,7 +324,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 5,
+            funcId: 7,
             port: port_,
           );
         },
@@ -263,6 +343,41 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "inspect_audio_file", argNames: ["path"]);
 
   @override
+  Future<AudioInspectionResult> crateApiAudioInspectorInspectAudioOperation({
+    required String path,
+    required BigInt operationId,
+  }) {
+    return handler.executeNormal(
+      NormalTask(
+        callFfi: (port_) {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_String(path, serializer);
+          sse_encode_u_64(operationId, serializer);
+          pdeCallFfi(
+            generalizedFrbRustBinding,
+            serializer,
+            funcId: 8,
+            port: port_,
+          );
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_audio_inspection_result,
+          decodeErrorData: sse_decode_String,
+        ),
+        constMeta: kCrateApiAudioInspectorInspectAudioOperationConstMeta,
+        argValues: [path, operationId],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAudioInspectorInspectAudioOperationConstMeta =>
+      const TaskConstMeta(
+        debugName: "inspect_audio_operation",
+        argNames: ["path", "operationId"],
+      );
+
+  @override
   Future<String> crateApiTagEditorMoveFileAtomic({
     required String sourcePath,
     required String destinationPath,
@@ -276,7 +391,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 6,
+            funcId: 9,
             port: port_,
           );
         },
@@ -307,7 +422,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 7,
+            funcId: 10,
             port: port_,
           );
         },
@@ -335,7 +450,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 8,
+            funcId: 11,
             port: port_,
           );
         },
@@ -354,6 +469,54 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "read_audio_tags", argNames: ["path"]);
 
   @override
+  BigInt crateApiAudioCancelRegisterAudioOperation() {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 12)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_u_64,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiAudioCancelRegisterAudioOperationConstMeta,
+        argValues: [],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAudioCancelRegisterAudioOperationConstMeta =>
+      const TaskConstMeta(debugName: "register_audio_operation", argNames: []);
+
+  @override
+  void crateApiAudioCancelReleaseAudioOperation({required BigInt id}) {
+    return handler.executeSync(
+      SyncTask(
+        callFfi: () {
+          final serializer = SseSerializer(generalizedFrbRustBinding);
+          sse_encode_u_64(id, serializer);
+          return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 13)!;
+        },
+        codec: SseCodec(
+          decodeSuccessData: sse_decode_unit,
+          decodeErrorData: null,
+        ),
+        constMeta: kCrateApiAudioCancelReleaseAudioOperationConstMeta,
+        argValues: [id],
+        apiImpl: this,
+      ),
+    );
+  }
+
+  TaskConstMeta get kCrateApiAudioCancelReleaseAudioOperationConstMeta =>
+      const TaskConstMeta(
+        debugName: "release_audio_operation",
+        argNames: ["id"],
+      );
+
+  @override
   Future<String> crateApiTagEditorWriteAudioTagsAtomic({
     required String path,
     required AudioTags tags,
@@ -367,7 +530,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           pdeCallFfi(
             generalizedFrbRustBinding,
             serializer,
-            funcId: 9,
+            funcId: 14,
             port: port_,
           );
         },

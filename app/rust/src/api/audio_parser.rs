@@ -20,6 +20,21 @@ pub struct AcousticFingerprintResult {
 /// The first 120 seconds are fingerprinted, matching fpcalc's default limit.
 /// Duration is measured over the entire decoded stream.
 pub fn generate_acoustic_fingerprint(path: String) -> Result<AcousticFingerprintResult, String> {
+    fingerprint_with_flag(path, None)
+}
+
+pub fn fingerprint_audio_operation(
+    path: String,
+    operation_id: u64,
+) -> Result<AcousticFingerprintResult, String> {
+    let flag = super::audio_cancel::token(operation_id)?;
+    fingerprint_with_flag(path, Some(&flag))
+}
+
+fn fingerprint_with_flag(
+    path: String,
+    flag: Option<&std::sync::atomic::AtomicBool>,
+) -> Result<AcousticFingerprintResult, String> {
     use rusty_chromaprint::{Configuration, FingerprintCompressor, Fingerprinter};
     use std::path::Path;
 
@@ -27,21 +42,22 @@ pub fn generate_acoustic_fingerprint(path: String) -> Result<AcousticFingerprint
     let mut printer = Fingerprinter::new(&config);
     let mut started = false;
     let mut fed_frames = 0u64;
-    let info = audio_decode::decode_file(Path::new(&path), |samples, rate, channels| {
-        if !started {
-            printer
-                .start(rate, channels as u32)
-                .map_err(|e| format!("fingerprint initialization failed: {e}"))?;
-            started = true;
-        }
-        let remaining = (u64::from(rate) * 120).saturating_sub(fed_frames);
-        let frames = (samples.len() / channels).min(remaining as usize);
-        if frames > 0 {
-            printer.consume(&samples[..frames * channels]);
-            fed_frames += frames as u64;
-        }
-        Ok(())
-    })?;
+    let info =
+        audio_decode::decode_file_checked(Path::new(&path), flag, |samples, rate, channels| {
+            if !started {
+                printer
+                    .start(rate, channels as u32)
+                    .map_err(|e| format!("fingerprint initialization failed: {e}"))?;
+                started = true;
+            }
+            let remaining = (u64::from(rate) * 120).saturating_sub(fed_frames);
+            let frames = (samples.len() / channels).min(remaining as usize);
+            if frames > 0 {
+                printer.consume(&samples[..frames * channels]);
+                fed_frames += frames as u64;
+            }
+            Ok(())
+        })?;
     printer.finish();
     let duration_secs = info.frames as f64 / info.sample_rate as f64;
     if printer.fingerprint().is_empty() {

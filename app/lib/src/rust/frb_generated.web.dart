@@ -6,6 +6,7 @@
 // Static analysis wrongly picks the IO variant, thus ignore this
 // ignore_for_file: argument_type_not_assignable
 
+import 'api/audio_cancel.dart';
 import 'api/audio_inspector.dart';
 import 'api/audio_parser.dart';
 import 'api/tag_editor.dart';

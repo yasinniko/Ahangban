@@ -6,7 +6,7 @@
 import '../frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `atomic_write_bytes`, `ensure_readable`, `is_mp3`, `load_id3`, `move_file_atomic_inner`, `read_id3`, `read_tags_inner`, `reject_link_components`, `replace_with_backup`, `sidecar_path`, `write_id3`, `write_tags_atomic_inner`
+// These functions are ignored because they are not marked as `pub`: `atomic_write_bytes`, `ensure_readable`, `is_mp3`, `load_id3`, `move_file_atomic_inner`, `read_id3`, `read_tags_inner`, `reject_link_components`, `rename_no_replace`, `replace_with_backup`, `sidecar_path`, `write_id3`, `write_tags_atomic_inner`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `fmt`
 
 /// Read tags from an audio file (ID3 for MP3; sidecar JSON otherwise).

@@ -52,14 +52,11 @@ void main() {
       expect(enqueued.isRight(), isTrue);
 
       final loaded = await queue.getById(job.id).run();
-      loaded.match(
-        (_) => fail('expected Right'),
-        (value) {
-          expect(value.id, job.id);
-          expect(value.status, JobStatus.pending);
-          expect(value.payload['filePath'], '/tmp/a.mp3');
-        },
-      );
+      loaded.match((_) => fail('expected Right'), (value) {
+        expect(value.id, job.id);
+        expect(value.status, JobStatus.pending);
+        expect(value.payload['filePath'], '/tmp/a.mp3');
+      });
     });
 
     test('pause/resume/cancel state transitions', () async {
@@ -99,6 +96,19 @@ void main() {
       );
     });
 
+    test('cancelled jobs remain cancelled after late worker updates', () async {
+      await queue.enqueue(pendingJob(id: 'cancel-late')).run();
+      await queue.cancel('cancel-late').run();
+      final results = await Future.wait([
+        queue.markFailed('cancel-late', 'cancelled').run(),
+        queue.markCompleted('cancel-late').run(),
+        queue.updateProgress('cancel-late', 0.9).run(),
+      ]);
+      expect(results.last.isLeft(), isTrue);
+      final current = await queue.getById('cancel-late').run();
+      expect(current.getRight().toNullable()!.status, JobStatus.cancelled);
+    });
+
     test('markCompleted and markFailed', () async {
       await queue.enqueue(pendingJob(id: 'c1')).run();
       await queue.updateProgress('c1', 0.5).run();
@@ -110,13 +120,10 @@ void main() {
 
       await queue.enqueue(pendingJob(id: 'f1')).run();
       final failed = await queue.markFailed('f1', 'boom').run();
-      failed.match(
-        (_) => fail('expected Right'),
-        (job) {
-          expect(job.status, JobStatus.failed);
-          expect(job.errorMessage, 'boom');
-        },
-      );
+      failed.match((_) => fail('expected Right'), (job) {
+        expect(job.status, JobStatus.failed);
+        expect(job.errorMessage, 'boom');
+      });
     });
   });
 
@@ -126,14 +133,12 @@ void main() {
       await queue.enqueue(job).run();
 
       var probedPath = '';
-      final executor = JobExecutor.forTesting(
-        queue,
-        _SilentLogger(),
-        ({required String path}) async {
-          probedPath = path;
-          return 'parsed:$path';
-        },
-      );
+      final executor = JobExecutor.forTesting(queue, _SilentLogger(), ({
+        required String path,
+      }) async {
+        probedPath = path;
+        return 'parsed:$path';
+      });
 
       final result = await executor.execute(job).run();
       expect(result.isRight(), isTrue);

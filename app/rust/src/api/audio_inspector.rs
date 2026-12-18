@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
+use std::sync::atomic::AtomicBool;
 
 /// Structured inspection result (safe across the FRB boundary).
 #[derive(Debug, Clone)]
@@ -33,14 +34,31 @@ pub struct AudioInspectionResult {
 ///
 /// Never panics. Broken headers / truncated streams set `is_corrupted = true`.
 pub fn inspect_audio_file(path: String) -> AudioInspectionResult {
-    match inspect_inner(&path) {
+    inspect_with_flag(path, None)
+}
+
+pub fn inspect_audio_operation(
+    path: String,
+    operation_id: u64,
+) -> Result<AudioInspectionResult, String> {
+    let flag = super::audio_cancel::token(operation_id)?;
+    super::audio_cancel::check(Some(&flag))?;
+    let result = inspect_with_flag(path, Some(&flag));
+    super::audio_cancel::check(Some(&flag))?;
+    Ok(result)
+}
+
+fn inspect_with_flag(path: String, flag: Option<&AtomicBool>) -> AudioInspectionResult {
+    match inspect_inner(&path, flag) {
         Ok(mut result) => {
             // Decode recognized streams to measure duration from actual frames.
             // Unsupported codecs remain distinguishable from damaged streams.
             if !result.is_corrupted && matches!(result.format.as_str(), "wav" | "mp3" | "flac") {
-                match super::audio_parser::audio_decode::decode_file(Path::new(&path), |_, _, _| {
-                    Ok(())
-                }) {
+                match super::audio_parser::audio_decode::decode_file_checked(
+                    Path::new(&path),
+                    flag,
+                    |_, _, _| Ok(()),
+                ) {
                     Ok(info) => {
                         result.duration_ms = Some(
                             (info.frames as f64 * 1000.0 / info.sample_rate as f64).round() as i64,
@@ -87,7 +105,7 @@ pub fn hash_audio_payload(path: String) -> String {
     result.audio_payload_sha256.unwrap_or_default()
 }
 
-fn inspect_inner(path: &str) -> Result<AudioInspectionResult, String> {
+fn inspect_inner(path: &str, flag: Option<&AtomicBool>) -> Result<AudioInspectionResult, String> {
     let path_obj = Path::new(path);
     if !path_obj.exists() {
         return Err(format!("file not found: {path}"));
@@ -134,13 +152,13 @@ fn inspect_inner(path: &str) -> Result<AudioInspectionResult, String> {
         .to_ascii_lowercase();
 
     if ext == "wav" || is_riff_wave(&header_buf) {
-        return inspect_wav(path, file_size, &header_buf, path_obj);
+        return inspect_wav(path, file_size, &header_buf, path_obj, flag);
     }
     if ext == "mp3" || is_id3_or_mpeg(&header_buf) {
-        return inspect_mp3(path, file_size, path_obj, &header_buf);
+        return inspect_mp3(path, file_size, path_obj, &header_buf, flag);
     }
     if ext == "flac" || header_buf.starts_with(b"fLaC") {
-        return inspect_flac(path, file_size, &header_buf);
+        return inspect_flac(path, file_size, &header_buf, flag);
     }
 
     // Unknown containers cannot be safely stripped of metadata.
@@ -170,6 +188,7 @@ fn inspect_wav(
     file_size: u64,
     bytes: &[u8],
     path_obj: &Path,
+    flag: Option<&AtomicBool>,
 ) -> Result<AudioInspectionResult, String> {
     let mut reasons: Vec<&str> = Vec::new();
     if bytes.len() < 44 || !is_riff_wave(bytes) {
@@ -227,7 +246,12 @@ fn inspect_wav(
     }
 
     let hash = if reasons.is_empty() {
-        Some(hash_file_range(path_obj, data_offset as u64, data_size)?)
+        Some(hash_file_range(
+            path_obj,
+            data_offset as u64,
+            data_size,
+            flag,
+        )?)
     } else {
         None
     };
@@ -275,6 +299,7 @@ fn inspect_mp3(
     file_size: u64,
     path_obj: &Path,
     header: &[u8],
+    flag: Option<&AtomicBool>,
 ) -> Result<AudioInspectionResult, String> {
     let mut reasons: Vec<String> = Vec::new();
     let id3_skip = id3v2_size(header);
@@ -329,7 +354,7 @@ fn inspect_mp3(
         reasons.push("truncated_mpeg_stream".into());
     }
 
-    let hash = hash_file_range(path_obj, audio_start, payload_len)?;
+    let hash = hash_file_range(path_obj, audio_start, payload_len, flag)?;
 
     // A frame bitrate is not a reliable duration estimate for VBR audio.
     let bitrate_kbps = estimate_mp3_bitrate(&probe);
@@ -353,7 +378,12 @@ fn inspect_mp3(
     })
 }
 
-fn inspect_flac(path: &str, file_size: u64, bytes: &[u8]) -> Result<AudioInspectionResult, String> {
+fn inspect_flac(
+    path: &str,
+    file_size: u64,
+    bytes: &[u8],
+    flag: Option<&AtomicBool>,
+) -> Result<AudioInspectionResult, String> {
     let mut reasons: Vec<&str> = Vec::new();
     if !bytes.starts_with(b"fLaC") {
         reasons.push("broken_flac_header");
@@ -369,7 +399,7 @@ fn inspect_flac(path: &str, file_size: u64, bytes: &[u8]) -> Result<AudioInspect
     }
 
     // FLAC: skip metadata blocks; hash from first audio frame onward.
-    let Some(audio_start) = find_flac_audio_start(Path::new(path), file_size)? else {
+    let Some(audio_start) = find_flac_audio_start(Path::new(path), file_size, flag)? else {
         return Ok(corrupted(
             path,
             file_size,
@@ -388,7 +418,7 @@ fn inspect_flac(path: &str, file_size: u64, bytes: &[u8]) -> Result<AudioInspect
         reasons.push("truncated_flac_stream");
     }
 
-    let hash = hash_file_range(Path::new(path), audio_start, payload_len)?;
+    let hash = hash_file_range(Path::new(path), audio_start, payload_len, flag)?;
     let is_corrupted = !reasons.is_empty();
     Ok(AudioInspectionResult {
         path: path.to_string(),
@@ -494,7 +524,11 @@ fn find_wav_data_chunk(bytes: &[u8]) -> Option<usize> {
 }
 
 // Read only block headers. Metadata bodies can contain large artwork.
-fn find_flac_audio_start(path: &Path, file_size: u64) -> Result<Option<u64>, String> {
+fn find_flac_audio_start(
+    path: &Path,
+    file_size: u64,
+    flag: Option<&AtomicBool>,
+) -> Result<Option<u64>, String> {
     let mut file = File::open(path).map_err(|e| e.to_string())?;
     let mut marker = [0; 4];
     if file.read_exact(&mut marker).is_err() || &marker != b"fLaC" {
@@ -502,6 +536,7 @@ fn find_flac_audio_start(path: &Path, file_size: u64) -> Result<Option<u64>, Str
     }
     let mut offset = 4u64;
     loop {
+        super::audio_cancel::check(flag)?;
         if file_size.saturating_sub(offset) < 4 {
             return Ok(None);
         }
@@ -538,7 +573,12 @@ fn estimate_mp3_bitrate(header: &[u8]) -> Option<i32> {
     }
 }
 
-fn hash_file_range(path: &Path, start: u64, length: u64) -> Result<String, String> {
+fn hash_file_range(
+    path: &Path,
+    start: u64,
+    length: u64,
+    flag: Option<&AtomicBool>,
+) -> Result<String, String> {
     let mut file = File::open(path).map_err(|e| e.to_string())?;
     file.seek(SeekFrom::Start(start))
         .map_err(|e| e.to_string())?;
@@ -546,6 +586,7 @@ fn hash_file_range(path: &Path, start: u64, length: u64) -> Result<String, Strin
     let mut remaining = length;
     let mut buf = [0u8; 64 * 1024];
     while remaining > 0 {
+        super::audio_cancel::check(flag)?;
         let to_read = remaining.min(buf.len() as u64) as usize;
         let n = file.read(&mut buf[..to_read]).map_err(|e| e.to_string())?;
         if n == 0 {
@@ -755,16 +796,15 @@ mod metadata_bounds_tests {
             "/tests/fixtures/generated.flac"
         ));
         let mut offset = 4;
-        let mut last = 4;
-        loop {
+        let last = loop {
             let header = &original[offset..offset + 4];
-            last = offset;
+            let current = offset;
             offset +=
                 4 + ((header[1] as usize) << 16 | (header[2] as usize) << 8 | header[3] as usize);
             if header[0] & 0x80 != 0 {
-                break;
+                break current;
             }
-        }
+        };
         let mut bytes = original[..offset].to_vec();
         bytes[last] &= 0x7f;
         let size = 3 * 1024 * 1024usize;
@@ -774,15 +814,20 @@ mod metadata_bounds_tests {
         bytes.extend_from_slice(&original[offset..]);
         std::fs::write(&path, &bytes).unwrap();
         assert_eq!(
-            find_flac_audio_start(&path, bytes.len() as u64).unwrap(),
+            find_flac_audio_start(&path, bytes.len() as u64, None).unwrap(),
             Some(start)
         );
-        let result =
-            inspect_flac(path.to_str().unwrap(), bytes.len() as u64, &bytes[..12]).unwrap();
+        let result = inspect_flac(
+            path.to_str().unwrap(),
+            bytes.len() as u64,
+            &bytes[..12],
+            None,
+        )
+        .unwrap();
         assert!(!result.is_corrupted);
         assert!(result.audio_payload_sha256.is_some());
         std::fs::write(&path, &bytes[..100]).unwrap();
-        assert_eq!(find_flac_audio_start(&path, 100).unwrap(), None);
+        assert_eq!(find_flac_audio_start(&path, 100, None).unwrap(), None);
         std::fs::remove_file(path).unwrap();
     }
 }

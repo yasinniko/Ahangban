@@ -20,30 +20,24 @@ class DriftJobQueueRepository implements IJobQueueRepository {
 
   @override
   AppTask<Job> enqueue(Job job) {
-    return TaskEither.tryCatch(
-      () async {
-        await _db.into(_db.jobRecords).insert(_mapper.toInsertCompanion(job));
-        _logger.debug('Job enqueued: ${job.id} (${job.type.name})');
-        return job;
-      },
-      _mapError,
-    );
+    return TaskEither.tryCatch(() async {
+      await _db.into(_db.jobRecords).insert(_mapper.toInsertCompanion(job));
+      _logger.debug('Job enqueued: ${job.id} (${job.type.name})');
+      return job;
+    }, _mapError);
   }
 
   @override
   AppTask<Job> getById(String jobId) {
-    return TaskEither.tryCatch(
-      () async {
-        final row = await (_db.select(_db.jobRecords)
-              ..where((t) => t.id.equals(jobId)))
-            .getSingleOrNull();
-        if (row == null) {
-          throw NotFoundFailure('Job not found: $jobId');
-        }
-        return _mapper.toDomain(row);
-      },
-      _mapError,
-    );
+    return TaskEither.tryCatch(() async {
+      final row = await (_db.select(
+        _db.jobRecords,
+      )..where((t) => t.id.equals(jobId))).getSingleOrNull();
+      if (row == null) {
+        throw NotFoundFailure('Job not found: $jobId');
+      }
+      return _mapper.toDomain(row);
+    }, _mapError);
   }
 
   @override
@@ -52,19 +46,16 @@ class DriftJobQueueRepository implements IJobQueueRepository {
     int limit = 100,
     int offset = 0,
   }) {
-    return TaskEither.tryCatch(
-      () async {
-        final query = _db.select(_db.jobRecords)
-          ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
-          ..limit(limit, offset: offset);
-        if (status != null) {
-          query.where((t) => t.status.equals(status.name));
-        }
-        final rows = await query.get();
-        return rows.map(_mapper.toDomain).toList(growable: false);
-      },
-      _mapError,
-    );
+    return TaskEither.tryCatch(() async {
+      final query = _db.select(_db.jobRecords)
+        ..orderBy([(t) => OrderingTerm.asc(t.createdAt)])
+        ..limit(limit, offset: offset);
+      if (status != null) {
+        query.where((t) => t.status.equals(status.name));
+      }
+      final rows = await query.get();
+      return rows.map(_mapper.toDomain).toList(growable: false);
+    }, _mapError);
   }
 
   @override
@@ -75,8 +66,8 @@ class DriftJobQueueRepository implements IJobQueueRepository {
       query.where((t) => t.status.equals(status.name));
     }
     return query.watch().map(
-          (rows) => rows.map(_mapper.toDomain).toList(growable: false),
-        );
+      (rows) => rows.map(_mapper.toDomain).toList(growable: false),
+    );
   }
 
   @override
@@ -122,7 +113,7 @@ class DriftJobQueueRepository implements IJobQueueRepository {
   @override
   AppTask<Job> updateProgress(String jobId, double progress) {
     return TaskEither.tryCatch(
-      () async {
+      () => _db.transaction(() async {
         if (progress < 0.0 || progress > 1.0) {
           throw const ValidationFailure('Progress must be between 0.0 and 1.0');
         }
@@ -143,7 +134,7 @@ class DriftJobQueueRepository implements IJobQueueRepository {
         );
         await _persist(updated);
         return updated;
-      },
+      }),
       _mapError,
     );
   }
@@ -151,10 +142,10 @@ class DriftJobQueueRepository implements IJobQueueRepository {
   @override
   AppTask<Job> markCompleted(String jobId) {
     return TaskEither.tryCatch(
-      () async {
+      () => _db.transaction(() async {
         final current = await _requireJob(jobId);
         if (current.status == JobStatus.cancelled) {
-          throw JobFailure('Cancelled job cannot complete', jobId: jobId);
+          return current;
         }
         final updated = current.copyWith(
           status: JobStatus.completed,
@@ -166,7 +157,7 @@ class DriftJobQueueRepository implements IJobQueueRepository {
         await _persist(updated);
         _logger.debug('Job completed: $jobId');
         return updated;
-      },
+      }),
       _mapError,
     );
   }
@@ -174,8 +165,9 @@ class DriftJobQueueRepository implements IJobQueueRepository {
   @override
   AppTask<Job> markFailed(String jobId, String errorMessage) {
     return TaskEither.tryCatch(
-      () async {
+      () => _db.transaction(() async {
         final current = await _requireJob(jobId);
+        if (current.status == JobStatus.cancelled) return current;
         final updated = current.copyWith(
           status: JobStatus.failed,
           updatedAt: DateTime.now().toUtc(),
@@ -185,7 +177,7 @@ class DriftJobQueueRepository implements IJobQueueRepository {
         await _persist(updated);
         _logger.error('Job failed: $jobId', error: errorMessage);
         return updated;
-      },
+      }),
       _mapError,
     );
   }
@@ -198,7 +190,7 @@ class DriftJobQueueRepository implements IJobQueueRepository {
     Job Function(Job job)? onApply,
   }) {
     return TaskEither.tryCatch(
-      () async {
+      () => _db.transaction(() async {
         final current = await _requireJob(jobId);
         if (!allowed(current)) {
           throw JobFailure(
@@ -206,7 +198,8 @@ class DriftJobQueueRepository implements IJobQueueRepository {
             jobId: jobId,
           );
         }
-        final updated = onApply?.call(current) ??
+        final updated =
+            onApply?.call(current) ??
             current.copyWith(
               status: nextStatus,
               updatedAt: DateTime.now().toUtc(),
@@ -214,15 +207,15 @@ class DriftJobQueueRepository implements IJobQueueRepository {
         await _persist(updated);
         _logger.debug('Job $jobId -> ${updated.status.name}');
         return updated;
-      },
+      }),
       _mapError,
     );
   }
 
   Future<Job> _requireJob(String jobId) async {
-    final row = await (_db.select(_db.jobRecords)
-          ..where((t) => t.id.equals(jobId)))
-        .getSingleOrNull();
+    final row = await (_db.select(
+      _db.jobRecords,
+    )..where((t) => t.id.equals(jobId))).getSingleOrNull();
     if (row == null) {
       throw NotFoundFailure('Job not found: $jobId');
     }
@@ -230,8 +223,9 @@ class DriftJobQueueRepository implements IJobQueueRepository {
   }
 
   Future<void> _persist(Job job) {
-    return (_db.update(_db.jobRecords)..where((t) => t.id.equals(job.id)))
-        .write(_mapper.toUpdateCompanion(job));
+    return (_db.update(
+      _db.jobRecords,
+    )..where((t) => t.id.equals(job.id))).write(_mapper.toUpdateCompanion(job));
   }
 
   AppFailure _mapError(Object error, StackTrace stackTrace) {
@@ -244,9 +238,6 @@ class DriftJobQueueRepository implements IJobQueueRepository {
         cause: error,
       );
     }
-    return InfrastructureFailure(
-      'Job queue persistence failed',
-      cause: error,
-    );
+    return InfrastructureFailure('Job queue persistence failed', cause: error);
   }
 }

@@ -1,3 +1,4 @@
+import 'package:app/application/audio_operation_registry.dart';
 import 'dart:io';
 
 import 'package:app/application/analyze_audio_integrity_use_case.dart';
@@ -175,7 +176,11 @@ class JobExecutor {
         final failure = error is AppFailure
             ? error
             : InfrastructureFailure('Job execution failed', cause: error);
-        await _jobQueue.markFailed(job.id, failure.message).run();
+        final failed = await _jobQueue
+            .markFailed(job.id, failure.message)
+            .run();
+        final cancelled = failed.toOption().toNullable();
+        if (cancelled?.status == JobStatus.cancelled) return Right(cancelled!);
         return Left(failure);
       }
     });
@@ -199,8 +204,28 @@ class JobExecutor {
       );
     }
 
-    final result = await analyze(songId: songId, filePath: filePath).run();
-    result.match((failure) => throw failure, (_) {});
+    final operationId = analyze.supportsNativeCancellation
+        ? AudioOperationRegistry.start(job.id)
+        : null;
+    try {
+      final current = await _jobQueue.getById(job.id).run();
+      current.match((failure) => throw failure, (value) {
+        if (value.status == JobStatus.cancelled) {
+          throw JobFailure('Audio operation cancelled', jobId: job.id);
+        }
+      });
+      final result = await analyze(
+        songId: songId,
+        filePath: filePath,
+        operationId: operationId,
+        isCancelled: () => AudioOperationRegistry.cancelled(job.id),
+      ).run();
+      result.match((failure) => throw failure, (_) {});
+    } finally {
+      if (operationId != null) {
+        AudioOperationRegistry.finish(job.id, operationId);
+      }
+    }
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
     progress.match((failure) => throw failure, (_) {});

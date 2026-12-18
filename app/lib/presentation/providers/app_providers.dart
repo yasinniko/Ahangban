@@ -1,3 +1,4 @@
+import 'package:app/application/audio_operation_registry.dart';
 import 'dart:io';
 
 import 'package:app/application/scan_and_enqueue_use_case.dart';
@@ -61,7 +62,12 @@ class JobActionsController extends Notifier<void> {
 
   Future<void> pause(String jobId) => _run(_repo.pause(jobId));
   Future<void> resume(String jobId) => _run(_repo.resume(jobId));
-  Future<void> cancel(String jobId) => _run(_repo.cancel(jobId));
+  Future<void> cancel(String jobId) async {
+    await _run(
+      _repo.cancel(jobId),
+      onSuccess: (_) => AudioOperationRegistry.cancel(jobId),
+    );
+  }
 
   /// Dispatches / executes an [UndoPayload] job from the Operations Queue.
   Future<void> runUndo(Job job) async {
@@ -116,14 +122,17 @@ class JobActionsController extends Notifier<void> {
     );
   }
 
-  Future<void> _run(AppTask<Job> task) async {
+  Future<void> _run(AppTask<Job> task, {void Function(Job)? onSuccess}) async {
     final result = await task.run();
     result.match(
       (failure) =>
           _messages.show(FailureMapper.toUserMessage(failure), isError: true),
-      (job) => _messages.show(
-        'Job ${job.id.substring(0, 8)}… is now ${job.status.name}',
-      ),
+      (job) {
+        onSuccess?.call(job);
+        _messages.show(
+          'Job ${job.id.substring(0, 8)}… is now ${job.status.name}',
+        );
+      },
     );
   }
 }
