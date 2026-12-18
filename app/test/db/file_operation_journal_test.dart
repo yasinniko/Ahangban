@@ -248,7 +248,7 @@ void main() {
       addTearDown(() => root.delete(recursive: true));
       final profile = Directory(p.join(root.path, 'profile'))
         ..createSync(recursive: true);
-      final marker = (String name) => File(p.join(root.path, name));
+      File marker(String name) => File(p.join(root.path, name));
       final dartExecutable = _dartExecutable();
       final environment = Map<String, String>.from(Platform.environment);
       if (Platform.isWindows) {
