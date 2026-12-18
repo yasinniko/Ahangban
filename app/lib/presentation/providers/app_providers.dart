@@ -444,6 +444,8 @@ class ScanController extends Notifier<ScanState> {
       return;
     }
 
+    state = const ScanState();
+
     final trimmed = rootPath.trim();
     if (trimmed.isEmpty) {
       const msg = 'Directory path cannot be empty.';
@@ -503,21 +505,6 @@ class ScanController extends Notifier<ScanState> {
         ref
             .read(uiMessageProvider.notifier)
             .show('Enqueued $count audio parse job(s).');
-
-        MissingMediaReport? missingReport;
-        if (!state.isCancelling) {
-          try {
-            missingReport = await MissingMediaReporter().report(
-              trimmed,
-              ref.read(musicLibraryRepositoryProvider),
-              isCancelled: () => !_isMounted || _currentSessionId != sessionId || state.isCancelling,
-            );
-          } catch (_) {
-            // A report failure must never turn a completed scan into a
-            // claim that files are missing.
-          }
-        }
-        if (!_isMounted || _currentSessionId != sessionId) return;
 
         final executor = ref.read(jobExecutorProvider);
 
@@ -595,6 +582,27 @@ class ScanController extends Notifier<ScanState> {
           return;
         }
 
+        MissingMediaReport? missingReport;
+        if (!state.isCancelling &&
+            state.errorMessage == null &&
+            state.failedJobs == 0) {
+          try {
+            missingReport = await MissingMediaReporter().report(
+              trimmed,
+              ref.read(musicLibraryRepositoryProvider),
+              isCancelled: () =>
+                  !_isMounted ||
+                  _currentSessionId != sessionId ||
+                  state.isCancelling,
+            );
+          } catch (_) {
+            // Reporting is optional and must not turn a scan into a missing-file claim.
+          }
+          if (!_isMounted || _currentSessionId != sessionId) {
+            return;
+          }
+        }
+
         if (state.isCancelling) {
           ref
               .read(uiMessageProvider.notifier)
@@ -608,7 +616,9 @@ class ScanController extends Notifier<ScanState> {
         state = state.copyWith(
           isScanning: false,
           isCancelling: false,
-          missingReport: !state.isCancelling && state.errorMessage == null ? missingReport : null,
+          missingReport: !state.isCancelling && state.errorMessage == null
+              ? missingReport
+              : null,
         );
         ref.invalidate(libraryPagingProvider);
         ref.read(librarySearchProvider.notifier).search();
