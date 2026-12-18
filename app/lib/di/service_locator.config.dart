@@ -30,6 +30,8 @@ import '../bootstrap/bootstrap.dart' as _i944;
 import '../core/config/provider_secrets.dart' as _i185;
 import '../core/logging/app_logger.dart' as _i412;
 import '../data/dashboard/drift_dashboard_repository.dart' as _i65;
+import '../data/library/drift_scan_evidence_repository.dart' as _scanEvidence;
+import '../domain/repositories/scan_evidence_repository.dart' as _scanDomain;
 import '../data/integrity/drift_integrity_repository.dart' as _i88;
 import '../data/job_queue/drift_job_queue_repository.dart' as _i124;
 import '../data/job_queue/file_operation_journal.dart' as _i472;
@@ -185,11 +187,15 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i412.AppLogger>(),
       ),
     );
+    gh.lazySingleton<_scanDomain.ScanEvidenceRepository>(
+      () => _scanEvidence.DriftScanEvidenceRepository(gh<_i951.AppDatabase>()),
+    );
     gh.factory<_i970.ScanAndEnqueueUseCase>(
       () => _i970.ScanAndEnqueueUseCase(
         gh<_i543.LocalDirectoryScanner>(),
         gh<_i854.IJobQueueRepository>(),
         gh<_i412.AppLogger>(),
+        gh<_scanDomain.ScanEvidenceRepository>(),
       ),
     );
     gh.lazySingleton<_i513.IMetadataProviderPlugin>(
@@ -224,6 +230,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i842.ITagEditorRepository>(),
         gh<_i89.JobConcurrencyController>(),
         _i472.FileOperationJournal(gh<_i951.AppDatabase>()),
+        gh<_scanDomain.ScanEvidenceRepository>(),
       ),
     );
     gh.lazySingleton<_i405.MetadataPluginRegistry>(

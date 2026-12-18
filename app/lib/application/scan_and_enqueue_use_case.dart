@@ -5,6 +5,7 @@ import 'package:app/core/logging/app_logger.dart';
 import 'package:app/data/scanner/local_directory_scanner.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
+import 'package:app/domain/repositories/scan_evidence_repository.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 import 'package:uuid/uuid.dart';
@@ -19,12 +20,14 @@ class ScanAndEnqueueUseCase {
   ScanAndEnqueueUseCase(
     this._scanner,
     this._jobQueue,
-    this._logger,
-  );
+    this._logger, [
+    this._evidence,
+  ]);
 
   final LocalDirectoryScanner _scanner;
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
+  final ScanEvidenceRepository? _evidence;
   final Uuid _uuid = const Uuid();
 
   /// Returns the number of parse jobs enqueued.
@@ -35,21 +38,28 @@ class ScanAndEnqueueUseCase {
         var enqueued = 0;
 
         await for (final file in _scanner.scan(rootPath)) {
+          final evidence = _evidence;
+          if (evidence != null) {
+            final stamp = await ScanFileStamp.read(file.path);
+            final stored = await evidence.readScanEvidence(file.path).run();
+            final previous = stored.match(
+              (failure) => throw failure,
+              (value) => value,
+            );
+            if (stamp != null && previous != null && stamp.matches(previous)) {
+              continue;
+            }
+          }
           final job = Job(
             id: _uuid.v4(),
             type: JobType.audioParse,
             status: JobStatus.pending,
             createdAt: DateTime.now().toUtc(),
-            payload: <String, String>{
-              'filePath': file.path,
-            },
+            payload: <String, String>{'filePath': file.path},
           );
 
           final result = await _jobQueue.enqueue(job).run();
-          result.match(
-            (failure) => throw failure,
-            (_) => enqueued++,
-          );
+          result.match((failure) => throw failure, (_) => enqueued++);
         }
 
         stopwatch.stop();
@@ -69,10 +79,7 @@ class ScanAndEnqueueUseCase {
             cause: error,
           );
         }
-        return InfrastructureFailure(
-          'Scan and enqueue failed',
-          cause: error,
-        );
+        return InfrastructureFailure('Scan and enqueue failed', cause: error);
       },
     );
   }

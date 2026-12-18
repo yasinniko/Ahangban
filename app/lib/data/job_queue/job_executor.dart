@@ -13,6 +13,7 @@ import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_job_queue_repository.dart';
 import 'package:app/domain/repositories/i_music_library_repository.dart';
 import 'package:app/domain/repositories/i_tag_editor_repository.dart';
+import 'package:app/domain/repositories/scan_evidence_repository.dart';
 import 'package:app/domain/services/metadata_cleaning_service.dart';
 import 'package:app/src/rust/api/audio_parser.dart';
 import 'package:crypto/crypto.dart';
@@ -41,8 +42,9 @@ class JobExecutor {
     this._detectDuplicates,
     this._tagEditor,
     this._concurrency,
-    this._journal,
-  ) : _audioProbe = parseAudioProbe;
+    this._journal, [
+    this._scanEvidence,
+  ]) : _audioProbe = parseAudioProbe;
 
   /// Test constructor that injects a fake probe (avoids native Rust).
   JobExecutor.forTesting(
@@ -55,8 +57,9 @@ class JobExecutor {
     this._detectDuplicates,
     this._tagEditor,
     this._journal,
+    ScanEvidenceRepository? scanEvidence,
     JobConcurrencyController? concurrency,
-  }) : _concurrency = concurrency ?? JobConcurrencyController();
+  }) : _scanEvidence = scanEvidence, _concurrency = concurrency ?? JobConcurrencyController();
 
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
@@ -68,6 +71,7 @@ class JobExecutor {
   final JobConcurrencyController _concurrency;
   final AudioProbeFn _audioProbe;
   final FileOperationJournal? _journal;
+  final ScanEvidenceRepository? _scanEvidence;
   final Uuid _uuid = const Uuid();
 
   /// Processes up to [limit] pending jobs using current worker concurrency.
@@ -393,6 +397,12 @@ class JobExecutor {
       throw const ValidationFailure('audioParse job missing payload.filePath');
     }
 
+    final evidence = _scanEvidence;
+    final before = evidence == null ? null : await ScanFileStamp.read(filePath);
+    if (evidence != null) {
+      final cleared = await evidence.clearScanEvidence(filePath).run();
+      cleared.match((failure) => throw failure, (_) {});
+    }
     final stopwatch = Stopwatch()..start();
     final probe = await _audioProbe(path: filePath);
     stopwatch.stop();
@@ -404,10 +414,14 @@ class JobExecutor {
 
     // Read ID3/file tags via tag editor if available
     Song? tagSong;
+    var tagsReadSuccessfully = true;
     final tagEditor = _tagEditor;
     if (tagEditor != null) {
       final tagRes = await tagEditor.readTags(filePath).run();
-      tagSong = tagRes.fold((_) => null, (s) => s);
+      tagSong = tagRes.fold((_) {
+        tagsReadSuccessfully = false;
+        return null;
+      }, (s) => s);
     }
 
     // Clean and validate tags vs filename
@@ -418,6 +432,10 @@ class JobExecutor {
       rawArtist: tagSong?.artistName,
     );
 
+    final after = evidence == null ? null : await ScanFileStamp.read(filePath);
+    if (evidence != null && (before == null || after == null || !before.matches(after))) {
+      throw const ConflictFailure('File changed during audio parsing');
+    }
     final library = _library;
     if (library != null) {
       final existing = await library.findSongByFilePath(filePath).run();
@@ -425,6 +443,10 @@ class JobExecutor {
         (failure) => throw failure,
         (song) => song,
       );
+
+      if (!tagsReadSuccessfully && existingSong != null) {
+        throw const InfrastructureFailure('Could not read tags; existing song retained');
+      }
 
       final finalTitle = (queryInfo.cleanedTitle?.isNotEmpty == true)
           ? queryInfo.cleanedTitle!
@@ -441,6 +463,9 @@ class JobExecutor {
         artistName: finalArtist,
         albumTitle: queryInfo.isTagSuspicious ? null : tagSong?.albumTitle,
         trackNumber: tagSong?.trackNumber,
+        discNumber: existingSong?.discNumber,
+        durationMs: existingSong?.durationMs,
+        acousticFingerprintId: existingSong?.acousticFingerprintId,
         year: tagSong?.year,
         genre: tagSong?.genre,
         lastScannedAt: DateTime.now().toUtc(),
@@ -448,6 +473,12 @@ class JobExecutor {
 
       final upserted = await library.upsertSong(song).run();
       upserted.match((failure) => throw failure, (_) {});
+      if (evidence != null && before != null && tagsReadSuccessfully) {
+        if (after != null && before.matches(after)) {
+          final written = await evidence.writeScanEvidence(filePath, song.id, before).run();
+          written.match((failure) => throw failure, (_) {});
+        }
+      }
     }
 
     final progress = await _jobQueue.updateProgress(job.id, 0.9).run();
