@@ -6,12 +6,14 @@ import 'package:app/domain/entities/album.dart';
 import 'package:app/domain/entities/artist.dart';
 import 'package:app/domain/entities/song.dart';
 import 'package:app/domain/repositories/i_music_library_repository.dart';
+import 'package:app/domain/repositories/indexed_media_paths.dart';
 import 'package:drift/drift.dart';
 import 'package:fpdart/fpdart.dart';
 import 'package:injectable/injectable.dart';
 
 @LazySingleton(as: IMusicLibraryRepository)
-class DriftMusicLibraryRepository implements IMusicLibraryRepository {
+class DriftMusicLibraryRepository
+    implements IMusicLibraryRepository, IndexedMediaPaths {
   DriftMusicLibraryRepository(this._db, this._logger);
 
   final AppDatabase _db;
@@ -48,6 +50,27 @@ class DriftMusicLibraryRepository implements IMusicLibraryRepository {
         _db.songRecords,
       )..where((t) => t.filePath.equals(filePath))).getSingleOrNull();
       return row == null ? null : _toDomain(row);
+    }, _mapError);
+  }
+
+  @override
+  AppTask<List<String>> indexedPathsAfter(String? path, {int limit = 200}) {
+    return TaskEither.tryCatch(() async {
+      final rows = await _db
+          .customSelect(
+            path == null
+                ? 'SELECT file_path FROM song_records ORDER BY file_path LIMIT ?'
+                : 'SELECT file_path FROM song_records WHERE file_path > ? ORDER BY file_path LIMIT ?',
+            variables: [
+              if (path != null) Variable<String>(path),
+              Variable<int>(limit),
+            ],
+            readsFrom: {_db.songRecords},
+          )
+          .get();
+      return rows
+          .map((row) => row.read<String>('file_path'))
+          .toList(growable: false);
     }, _mapError);
   }
 

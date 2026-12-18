@@ -152,6 +152,26 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
                     ],
                   ),
                 ],
+                if (scanState.missingReport case final report? when report.count > 0)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: Text(AppLocalizations.of(context).missingFiles(report.count)),
+                    subtitle: Text(AppLocalizations.of(context).recordsRetained),
+                    children: [
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 240),
+                        child: ListView.builder(
+                          shrinkWrap: true,
+                          itemCount: report.paths.length,
+                          itemBuilder: (context, index) => ListTile(
+                            title: SelectableText('\u2068${report.paths[index]}\u2069'),
+                          ),
+                        ),
+                      ),
+                      if (report.count > report.paths.length)
+                        Text(AppLocalizations.of(context).firstPathsOnly),
+                    ],
+                  ),
                 if (scanState.errorMessage != null) ...[
                   const SizedBox(height: 8),
                   Text(

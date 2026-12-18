@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:app/application/scan_and_enqueue_use_case.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/data/job_queue/job_executor.dart';
+import 'package:app/data/scanner/missing_media_reporter.dart';
 import 'package:app/di/service_locator.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
@@ -378,6 +379,7 @@ class ScanState {
     this.completedJobs = 0,
     this.failedJobs = 0,
     this.errorMessage,
+    this.missingReport,
   });
 
   final bool isScanning;
@@ -389,6 +391,7 @@ class ScanState {
   final int completedJobs;
   final int failedJobs;
   final String? errorMessage;
+  final MissingMediaReport? missingReport;
 
   ScanState copyWith({
     bool? isScanning,
@@ -401,6 +404,7 @@ class ScanState {
     int? failedJobs,
     String? errorMessage,
     bool clearError = false,
+    MissingMediaReport? missingReport,
   }) {
     return ScanState(
       isScanning: isScanning ?? this.isScanning,
@@ -412,6 +416,7 @@ class ScanState {
       completedJobs: completedJobs ?? this.completedJobs,
       failedJobs: failedJobs ?? this.failedJobs,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      missingReport: missingReport ?? this.missingReport,
     );
   }
 }
@@ -499,6 +504,21 @@ class ScanController extends Notifier<ScanState> {
             .read(uiMessageProvider.notifier)
             .show('Enqueued $count audio parse job(s).');
 
+        MissingMediaReport? missingReport;
+        if (!state.isCancelling) {
+          try {
+            missingReport = await MissingMediaReporter().report(
+              trimmed,
+              ref.read(musicLibraryRepositoryProvider),
+              isCancelled: () => !_isMounted || _currentSessionId != sessionId || state.isCancelling,
+            );
+          } catch (_) {
+            // A report failure must never turn a completed scan into a
+            // claim that files are missing.
+          }
+        }
+        if (!_isMounted || _currentSessionId != sessionId) return;
+
         final executor = ref.read(jobExecutorProvider);
 
         int consecutiveNoProgressIterations = 0;
@@ -585,7 +605,11 @@ class ScanController extends Notifier<ScanState> {
               .show('Scan and processing completed.');
         }
 
-        state = state.copyWith(isScanning: false, isCancelling: false);
+        state = state.copyWith(
+          isScanning: false,
+          isCancelling: false,
+          missingReport: !state.isCancelling && state.errorMessage == null ? missingReport : null,
+        );
         ref.invalidate(libraryPagingProvider);
         ref.read(librarySearchProvider.notifier).search();
         ref.invalidate(songsStreamProvider);

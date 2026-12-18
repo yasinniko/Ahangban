@@ -83,6 +83,13 @@ class AppLocalizations {
   String get resume => isPersian ? 'ادامه' : 'Resume';
   String get cancel => isPersian ? 'لغو' : 'Cancel';
 
+  String missingFiles(int count) => isPersian
+      ? 'فایل‌های پیدا نشده در مسیر بررسی‌شده: $count'
+      : 'Missing files in checked paths: $count';
+  String get recordsRetained =>
+      isPersian ? 'رکوردها در کتابخانه نگه داشته شده‌اند.' : 'Library records have been retained.';
+  String get firstPathsOnly =>
+      isPersian ? 'فقط ۱۰۰ مسیر نخست نمایش داده می‌شود.' : 'Only the first 100 paths are shown.';
   static const supportedLocales = [Locale('en'), Locale('fa')];
 
   static String normalizeLocale(String value) =>
