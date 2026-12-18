@@ -12,6 +12,10 @@ from pathlib import Path
 
 SENTINEL_KEY = "r004_upgrade_sentinel"
 SENTINEL_VALUE = "profile-data-survives-upgrade"
+SETTINGS = {
+    "settings.locale": "en",
+    "settings.themeMode": "light",
+}
 
 
 def db_path(profile: Path, platform: str) -> Path:
@@ -38,6 +42,7 @@ def prepare(path: Path) -> None:
                 );
             """)
             db.execute("INSERT INTO app_metas(key, value) VALUES (?, ?)", (SENTINEL_KEY, SENTINEL_VALUE))
+            db.executemany("INSERT INTO app_metas(key, value) VALUES (?, ?)", SETTINGS.items())
     except Exception:
         path.unlink(missing_ok=True)
         raise
@@ -53,6 +58,10 @@ def verify(path: Path) -> None:
         row = db.execute("SELECT value FROM app_metas WHERE key = ?", (SENTINEL_KEY,)).fetchone()
         if row != (SENTINEL_VALUE,):
             raise SystemExit("upgrade verification failed: pre-upgrade sentinel was not preserved")
+        for key, expected in SETTINGS.items():
+            setting = db.execute("SELECT value FROM app_metas WHERE key = ?", (key,)).fetchone()
+            if setting != (expected,):
+                raise SystemExit(f"upgrade verification failed: setting {key} was not preserved")
         for table in ("song_records", "audio_analysis_records", "corrupted_file_records"):
             db.execute(f"SELECT 1 FROM {table} LIMIT 1")
     print(f"upgrade verified: schema={version}, sentinel preserved, db={path}")

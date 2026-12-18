@@ -1,0 +1,26 @@
+{
+  "50091796048": {
+    "linux": {
+      "artifact": "ahangban-preview-Linux",
+      "digest": "742542894bff8b847d0f96761c53f7b27a61973b511bc0effe06bb606fa3802b",
+      "files": {"ahangban_1.0.0-1_amd64.deb": "5cc588752b1fabaa9bb6320feb4ad032a0809e3766c258c93da5a7ff2161a9d5"}
+    },
+    "windows": {
+      "artifact": "ahangban-preview-Windows",
+      "digest": "2f970a1a5d2416dc4bfc34c0c405a70b45cbeceb68d2de4c3fa29e8078fec343",
+      "files": {"Ahangban-Setup.exe": "bc7f1866ccf0e96f16b07d51fcc7a50d903d36144fd336db3254a4aef7b36e63"}
+    }
+  },
+  "50166593033": {
+    "linux": {
+      "artifact": "ahangban-preview-Linux",
+      "digest": "7d43cce88dc3a9176a7809e293f4213e80543e8b4a7885bf26267adc1d566950",
+      "files": {"ahangban_1.0.0-1_amd64.deb": "d09b4ac25f210b830be9ae79144531b201171c08490692b2e674bbf0282390e4"}
+    },
+    "windows": {
+      "artifact": "ahangban-preview-Windows",
+      "digest": "3a3161fcb397e4e709662b5ecec6f86095b6aad15b766a2c445398fba1a22edf",
+      "files": {"Ahangban-Setup.exe": "9cf675b2800f8d22fec7ac55b67e3b8d1b188e0e31ceede1964791c26d3dcfea"}
+    }
+  }
+}

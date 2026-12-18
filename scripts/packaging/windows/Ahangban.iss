@@ -1,7 +1,8 @@
 [Setup]
 AppId=Ahangban
 AppName=Ahangban
-AppVersion=1.0.0
+#define AppVersion GetStringDef("AppVersion", "1.0.1")
+AppVersion={#AppVersion}
 DefaultDirName={localappdata}\Programs\Ahangban
 DefaultGroupName=Ahangban
 PrivilegesRequired=lowest
