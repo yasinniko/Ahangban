@@ -6,6 +6,6 @@ The account exposes shared usage windows. At start, 6% remained in the five-hour
 
 ## R005 integration
 
-The last fully verified installer build used `93f527511e666d50ccfff7111e997e865fa3307f`. Both operating systems passed their clean and historical upgrade gates. The Windows ZIP and installer and Linux DEB are available with their SHA-256 manifests. [Verification and downloads](R005-TEST-EVIDENCE.md)
+The last fully verified installer build used `c9ab797979fcc714ac2f73bf119fdf7f2eb5cfa3`. Both operating systems passed their clean and historical upgrade gates. The Windows ZIP and installer and Linux DEB are available with their SHA-256 manifests. [Verification and downloads](R005-TEST-EVIDENCE.md)
 
 The integration branch also contains incremental scan reporting, the read-only Recovery Center, a journal forced-termination test, native cancellation evidence, and separate Linux move hardening. [Current scope and open release gates](R005-READINESS.md)
