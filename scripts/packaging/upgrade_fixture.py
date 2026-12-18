@@ -16,6 +16,8 @@ SETTINGS = {
     "settings.locale": "en",
     "settings.themeMode": "light",
 }
+SONG_ID = "r005-upgrade-song"
+SONG_PATH = "r005-upgrade-library/song.wav"
 
 
 def db_path(profile: Path, platform: str) -> Path:
@@ -48,7 +50,7 @@ def prepare(path: Path) -> None:
         raise
 
 
-def verify(path: Path) -> None:
+def verify(path: Path, require_song: bool = False) -> None:
     if not path.is_file():
         raise SystemExit(f"upgrade verification failed: database missing: {path}")
     with sqlite3.connect(path) as db:
@@ -64,17 +66,42 @@ def verify(path: Path) -> None:
                 raise SystemExit(f"upgrade verification failed: setting {key} was not preserved")
         for table in ("song_records", "audio_analysis_records", "corrupted_file_records"):
             db.execute(f"SELECT 1 FROM {table} LIMIT 1")
+        if require_song:
+            song = db.execute("SELECT title, file_path FROM song_records WHERE id = ?", (SONG_ID,)).fetchone()
+            if song != ("Upgrade fixture song", SONG_PATH):
+                raise SystemExit("upgrade verification failed: seeded library record was not preserved")
     print(f"upgrade verified: schema={version}, sentinel preserved, db={path}")
+
+
+def seed(path: Path) -> None:
+    """Seed data into a database created by the historical binary itself."""
+    if not path.is_file():
+        raise SystemExit(f"historical binary did not initialize database: {path}")
+    with sqlite3.connect(path) as db:
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        required = {"app_metas", "song_records", "corrupted_file_records"}
+        if not required.issubset(tables):
+            raise SystemExit(f"historical binary created an unexpected schema: missing {sorted(required - tables)}")
+        db.executemany("INSERT OR REPLACE INTO app_metas(key, value) VALUES (?, ?)", [(SENTINEL_KEY, SENTINEL_VALUE), *SETTINGS.items()])
+        db.execute(
+            "INSERT OR REPLACE INTO song_records(id, file_path, title) VALUES (?, ?, ?)",
+            (SONG_ID, SONG_PATH, "Upgrade fixture song"),
+        )
+    print(f"seeded historical database and settings: {path}")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--profile", type=Path, required=True)
     parser.add_argument("--platform", choices=("linux", "windows"), required=True)
-    parser.add_argument("action", choices=("prepare", "verify"))
+    parser.add_argument("action", choices=("prepare", "seed", "verify"))
+    parser.add_argument("--require-song", action="store_true")
     args = parser.parse_args()
     path = db_path(args.profile, args.platform)
-    (prepare if args.action == "prepare" else verify)(path)
+    if args.action == "verify":
+        verify(path, require_song=args.require_song)
+    else:
+        {"prepare": prepare, "seed": seed}[args.action](path)
 
 
 if __name__ == "__main__":

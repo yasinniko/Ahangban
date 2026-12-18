@@ -99,19 +99,19 @@ jobs:
             local label="$1"; local old="$2"; local profile="$root/$label-profile"
             export XDG_DATA_HOME="$profile" TMPDIR="$root/$label-tmp"
             mkdir -p "$XDG_DATA_HOME" "$TMPDIR"
-            python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux prepare
             sudo dpkg --force-downgrade -i "$old"
             echo "real upgrade $label: source $(dpkg-query -W -f='${Version}' ahangban)"
             test "$(dpkg-query -W -f='${Version}' ahangban)" = '1.0.0-1'
             status=0; xvfb-run -a timeout --signal=TERM 15s /usr/bin/ahangban || status=$?
             test "$status" = 124
-            python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux verify
+            python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux seed
+            python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux verify --require-song
             sudo dpkg -i dist/linux/*.deb
             echo "real upgrade $label: final $(dpkg-query -W -f='${Version}' ahangban)"
             test "$(dpkg-query -W -f='${Version}' ahangban)" = '1.0.1-2'
             status=0; xvfb-run -a timeout --signal=TERM 15s /usr/bin/ahangban || status=$?
             test "$status" = 124
-            python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux verify
+            python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux verify --require-song
           }
           run_case r003 "$root/r003/ahangban_1.0.0-1_amd64.deb"
           run_case r004 "$root/r004/ahangban_1.0.0-1_amd64.deb"
@@ -123,7 +123,7 @@ jobs:
           Compress-Archive -LiteralPath dist/windows/Ahangban -DestinationPath dist/windows/Ahangban-Portable.zip
           choco install innosetup --version=6.7.1 --yes --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
-          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" /DAppVersion=1.0.1 scripts/packaging/windows/Ahangban.iss
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" scripts/packaging/windows/Ahangban.iss
           if ($LASTEXITCODE -ne 0) { throw 'Windows installer build failed' }
       - name: Windows installation and launch smoke test
         if: runner.os == 'Windows'
@@ -200,16 +200,16 @@ jobs:
           function Run-DirectCase([string]$Label, [string]$OldInstaller) {
             $profile = Join-Path $root "$Label-profile"; $target = Join-Path $root "$Label-install"
             New-Item -ItemType Directory -Force $profile | Out-Null
-            python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows prepare
-            if ($LASTEXITCODE -ne 0) { throw "Fixture preparation failed with exit code $LASTEXITCODE" }
             $env:APPDATA = $profile; $env:TEMP = $profile; $env:TMP = $profile
             Install-And-Run $OldInstaller $target '1.0.0'
             Write-Host "real upgrade ${Label}: source 1.0.0"
-            python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows verify
+            python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows seed
+            if ($LASTEXITCODE -ne 0) { throw "Historical schema seeding failed in $Label" }
+            python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows verify --require-song
             if ($LASTEXITCODE -ne 0) { throw "Old binary did not preserve fixture in $Label" }
             Install-And-Run (Join-Path (Join-Path $PWD 'dist/windows') 'Ahangban-Setup.exe') $target '1.0.1'
             Write-Host "real upgrade ${Label}: final 1.0.1"
-            python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows verify
+            python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows verify --require-song
             if ($LASTEXITCODE -ne 0) { throw "R005 upgrade verification failed in $Label" }
           }
           Run-DirectCase r003 (Join-Path $r003 'Ahangban-Setup.exe')
