@@ -369,7 +369,7 @@ fn inspect_flac(path: &str, file_size: u64, bytes: &[u8]) -> Result<AudioInspect
     }
 
     // FLAC: skip metadata blocks; hash from first audio frame onward.
-    let Some(audio_start) = find_flac_audio_start(bytes) else {
+    let Some(audio_start) = find_flac_audio_start(Path::new(path), file_size)? else {
         return Ok(corrupted(
             path,
             file_size,
@@ -377,18 +377,18 @@ fn inspect_flac(path: &str, file_size: u64, bytes: &[u8]) -> Result<AudioInspect
             true,
             vec!["truncated_flac_stream", "invalid_flac_metadata"],
             None,
-            Some("incomplete FLAC metadata or metadata exceeds inspection limit".into()),
+            Some("incomplete FLAC metadata".into()),
         ));
     };
-    if (audio_start as u64) >= file_size {
+    if (audio_start) >= file_size {
         reasons.push("truncated_flac_stream");
     }
-    let payload_len = file_size.saturating_sub(audio_start as u64);
+    let payload_len = file_size.saturating_sub(audio_start);
     if payload_len < 16 {
         reasons.push("truncated_flac_stream");
     }
 
-    let hash = hash_file_range(Path::new(path), audio_start as u64, payload_len)?;
+    let hash = hash_file_range(Path::new(path), audio_start, payload_len)?;
     let is_corrupted = !reasons.is_empty();
     Ok(AudioInspectionResult {
         path: path.to_string(),
@@ -493,27 +493,31 @@ fn find_wav_data_chunk(bytes: &[u8]) -> Option<usize> {
     None
 }
 
-fn find_flac_audio_start(bytes: &[u8]) -> Option<usize> {
-    if bytes.len() < 8 || !bytes.starts_with(b"fLaC") {
-        return None;
+// Read only block headers. Metadata bodies can contain large artwork.
+fn find_flac_audio_start(path: &Path, file_size: u64) -> Result<Option<u64>, String> {
+    let mut file = File::open(path).map_err(|e| e.to_string())?;
+    let mut marker = [0; 4];
+    if file.read_exact(&mut marker).is_err() || &marker != b"fLaC" {
+        return Ok(None);
     }
-    let mut offset = 4usize;
+    let mut offset = 4u64;
     loop {
-        if offset + 4 > bytes.len() {
-            return None;
+        if file_size.saturating_sub(offset) < 4 {
+            return Ok(None);
         }
-        let header = bytes[offset];
-        let is_last = (header & 0x80) != 0;
-        let length = ((bytes[offset + 1] as usize) << 16)
-            | ((bytes[offset + 2] as usize) << 8)
-            | (bytes[offset + 3] as usize);
-        offset += 4 + length;
-        if is_last {
-            return Some(offset);
+        let mut header = [0; 4];
+        file.read_exact(&mut header).map_err(|e| e.to_string())?;
+        let length = u64::from(header[1]) << 16 | u64::from(header[2]) << 8 | u64::from(header[3]);
+        offset += 4;
+        if length > file_size - offset {
+            return Ok(None);
         }
-        if offset >= bytes.len() {
-            return None;
+        offset += length;
+        if header[0] & 0x80 != 0 {
+            return Ok(Some(offset));
         }
+        file.seek(SeekFrom::Start(offset))
+            .map_err(|e| e.to_string())?;
     }
 }
 
@@ -743,9 +747,42 @@ mod metadata_bounds_tests {
     use super::*;
 
     #[test]
-    fn rejects_incomplete_flac_metadata() {
-        assert_eq!(find_flac_audio_start(b"fLaC\x00\xff\xff\xff"), None);
-        assert_eq!(find_flac_audio_start(b"fLaC\x80\x00\x00\x10abc"), None);
-        assert_eq!(find_flac_audio_start(b"fLaC\x00\x00\x00\x00"), None);
+    fn large_metadata_is_streamed_and_truncation_rejected() {
+        let path =
+            std::env::temp_dir().join(format!("ahangban-large-meta-{}.flac", std::process::id()));
+        let original = include_bytes!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/generated.flac"
+        ));
+        let mut offset = 4;
+        let mut last = 4;
+        loop {
+            let header = &original[offset..offset + 4];
+            last = offset;
+            offset +=
+                4 + ((header[1] as usize) << 16 | (header[2] as usize) << 8 | header[3] as usize);
+            if header[0] & 0x80 != 0 {
+                break;
+            }
+        }
+        let mut bytes = original[..offset].to_vec();
+        bytes[last] &= 0x7f;
+        let size = 3 * 1024 * 1024usize;
+        bytes.extend_from_slice(&[0x81, (size >> 16) as u8, (size >> 8) as u8, size as u8]);
+        bytes.resize(bytes.len() + size, 0);
+        let start = bytes.len() as u64;
+        bytes.extend_from_slice(&original[offset..]);
+        std::fs::write(&path, &bytes).unwrap();
+        assert_eq!(
+            find_flac_audio_start(&path, bytes.len() as u64).unwrap(),
+            Some(start)
+        );
+        let result =
+            inspect_flac(path.to_str().unwrap(), bytes.len() as u64, &bytes[..12]).unwrap();
+        assert!(!result.is_corrupted);
+        assert!(result.audio_payload_sha256.is_some());
+        std::fs::write(&path, &bytes[..100]).unwrap();
+        assert_eq!(find_flac_audio_start(&path, 100).unwrap(), None);
+        std::fs::remove_file(path).unwrap();
     }
 }
