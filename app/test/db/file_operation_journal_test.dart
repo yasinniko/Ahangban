@@ -131,6 +131,89 @@ void main() {
     },
   );
 
+  test(
+    'forced child termination preserves committed journal for startup',
+    timeout: const Timeout(Duration(minutes: 2)),
+    () async {
+      final root = await Directory.systemTemp.createTemp(
+        'ahangban-child-crash-',
+      );
+      addTearDown(() => root.delete(recursive: true));
+      final disk = File(p.join(root.path, 'library.sqlite'));
+      final media = File(p.join(root.path, 'media.wav'))
+        ..writeAsStringSync('preserve');
+      final marker = File(p.join(root.path, 'database-committed.marker'));
+      final dartExecutable = Platform.environment['DART_SDK'] == null
+          ? p.join(
+              Platform.environment['FLUTTER_ROOT']!,
+              'bin',
+              'cache',
+              'dart-sdk',
+              'bin',
+              Platform.isWindows ? 'dart.exe' : 'dart',
+            )
+          : p.join(
+              Platform.environment['DART_SDK']!,
+              'bin',
+              Platform.isWindows ? 'dart.exe' : 'dart',
+            );
+      final child = await Process.start(
+        dartExecutable,
+        ['tool/journal_crash_child.dart', disk.path, media.path, marker.path],
+        workingDirectory: Directory.current.path,
+        runInShell: false,
+      );
+      addTearDown(() {
+        child.kill(ProcessSignal.sigkill);
+      });
+      final childStdout = StringBuffer();
+      final childStderr = StringBuffer();
+      child.stdout.transform(systemEncoding.decoder).listen(childStdout.write);
+      child.stderr.transform(systemEncoding.decoder).listen(childStderr.write);
+      final markerDeadline = DateTime.now().add(const Duration(seconds: 15));
+      while (!await marker.exists()) {
+        if (DateTime.now().isAfter(markerDeadline)) {
+          child.kill(ProcessSignal.sigkill);
+          fail(
+            'child did not publish databaseCommitted marker '
+            '(stdout=$childStdout stderr=$childStderr)',
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 50));
+      }
+      expect(await marker.readAsString(), 'databaseCommitted\n');
+
+      // SIGKILL/TerminateProcess is intentionally used: this is an abrupt
+      // process death, not a simulated power loss or a graceful close.
+      expect(child.kill(ProcessSignal.sigkill), isTrue);
+      final exitCode = await child.exitCode;
+      expect(exitCode, isNot(0));
+
+      AppDatabase? reopened;
+      Object? lastError;
+      for (var attempt = 0; attempt < 20 && reopened == null; attempt++) {
+        try {
+          reopened = AppDatabase.forTesting(NativeDatabase(disk));
+        } catch (error) {
+          lastError = error;
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+      }
+      if (reopened == null) {
+        fail('database did not reopen after child termination: $lastError');
+      }
+      addTearDown(reopened.close);
+      final recovery = FileOperationJournal(reopened);
+      expect(await recovery.completeDatabaseCommitted(), 1);
+      expect(
+        (await recovery.inspect('child-crash')).phase,
+        FileOperationPhase.completed,
+      );
+      expect(await recovery.interrupted(), isEmpty);
+      expect(await media.readAsString(), 'preserve');
+    },
+  );
+
   test('journal survives restart and rejects duplicate intent', () async {
     final root = await Directory.systemTemp.createTemp(
       'ahangban-journal-test-',
