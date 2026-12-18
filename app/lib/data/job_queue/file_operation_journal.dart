@@ -23,6 +23,13 @@ class FileOperationObservation {
   final String? sha256Hex;
 }
 
+class InterruptedFileOperation {
+  const InterruptedFileOperation(this.id, this.phase);
+
+  final String id;
+  final FileOperationPhase? phase;
+}
+
 class FileOperationInspection {
   const FileOperationInspection(this.id, this.phase, this.details, this.paths);
 
@@ -72,17 +79,27 @@ class FileOperationJournal {
     });
   }
 
-  Future<List<String>> interrupted() async {
+  Future<List<InterruptedFileOperation>> interruptedOperations() async {
     final rows = await (_db.select(
       _db.appMetas,
     )..where((table) => table.key.like('$_keyPrefix%'))).get();
-    return [
-      for (final row in rows)
-        if ((jsonDecode(row.value) as Map<String, dynamic>)['phase'] !=
-            FileOperationPhase.completed.name)
-          row.key.substring(_keyPrefix.length),
-    ];
+    final operations = <InterruptedFileOperation>[];
+    for (final row in rows) {
+      final state = jsonDecode(row.value) as Map<String, dynamic>;
+      final phase = FileOperationPhase.values
+          .where((value) => value.name == state['phase'])
+          .firstOrNull;
+      if (phase != FileOperationPhase.completed) {
+        operations.add(
+          InterruptedFileOperation(row.key.substring(_keyPrefix.length), phase),
+        );
+      }
+    }
+    return List.unmodifiable(operations);
   }
+
+  Future<List<String>> interrupted() async =>
+      (await interruptedOperations()).map((operation) => operation.id).toList();
 
   /// Finish entries whose database commit was already recorded. This only
   /// updates journal metadata and never accesses media paths. Earlier phases

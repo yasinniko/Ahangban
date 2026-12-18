@@ -1,3 +1,7 @@
+import 'package:app/data/job_queue/file_operation_journal.dart';
+import 'package:app/db/app_database.dart';
+import 'package:app/di/service_locator.dart';
+import 'package:app/presentation/features/jobs/recovery_center_page.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
 import 'package:app/presentation/providers/app_providers.dart';
@@ -15,7 +19,7 @@ class JobQueuePage extends ConsumerWidget {
     final orgJobsAsync = ref.watch(organizationJobsProvider);
     final l10n = context.l10n;
 
-    return jobsAsync.when(
+    final queue = jobsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (error, _) => Center(child: Text(l10n.failedToLoadStats(error))),
       data: (jobs) {
@@ -152,6 +156,28 @@ class JobQueuePage extends ConsumerWidget {
           ],
         );
       },
+    );
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.manage_search),
+              label: Text(l10n.recoveryCenter),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => RecoveryCenterPage(
+                    journal: FileOperationJournal(getIt<AppDatabase>()),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Expanded(child: queue),
+      ],
     );
   }
 }

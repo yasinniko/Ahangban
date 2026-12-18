@@ -90,6 +90,51 @@ class AppLocalizations {
       isPersian ? 'رکوردها در کتابخانه نگه داشته شده‌اند.' : 'Library records have been retained.';
   String get firstPathsOnly =>
       isPersian ? 'فقط ۱۰۰ مسیر نخست نمایش داده می‌شود.' : 'Only the first 100 paths are shown.';
+  String get recoveryCenter => isPersian ? 'مرکز بازیابی' : 'Recovery Center';
+  String get recoveryDescription => isPersian
+      ? 'عملیات فایل ثبت‌شده و ناتمام را بررسی کنید. بررسی هیچ تغییری ایجاد نمی‌کند.'
+      : 'Review recorded unfinished file operations. Inspection makes no changes.';
+  String get recoveryEmpty => isPersian
+      ? 'عملیات فایل ناتمامی ثبت نشده است.'
+      : 'No unfinished file operations are recorded.';
+  String get recoveryLoadError => isPersian
+      ? 'بارگذاری عملیات ناتمام ممکن نشد.'
+      : 'Could not load interrupted operations.';
+  String get recoveryInspectError =>
+      isPersian ? 'بررسی مسیرها ممکن نشد.' : 'Could not inspect the paths.';
+  String get inspectOperation =>
+      isPersian ? 'بررسی عملیات' : 'Inspect operation';
+  String get refresh => isPersian ? 'تازه‌سازی' : 'Refresh';
+  String get recordedPhase => isPersian ? 'مرحله ثبت‌شده' : 'Recorded phase';
+  String get observedPaths =>
+      isPersian ? 'مسیرهای مشاهده‌شده' : 'Observed paths';
+  String get noObservedPaths =>
+      isPersian ? 'مسیر ثبت نشده است.' : 'No paths recorded.';
+  String get entityKind => isPersian ? 'نوع' : 'Kind';
+  String get unavailableDigest => isPersian ? 'در دسترس نیست' : 'Unavailable';
+  String get unknownPhase => isPersian ? 'نامشخص' : 'Unknown';
+  String operationPhase(String phase) => isPersian
+      ? <String, String>{
+              'prepared': 'آماده‌شده',
+              'executing': 'در حال اجرا',
+              'fileCommitted': 'ثبت فایل',
+              'databaseCommitted': 'ثبت پایگاه داده',
+              'completed': 'تکمیل‌شده',
+            }[phase] ??
+            phase
+      : phase;
+  String fileKind(String kind) => isPersian
+      ? <String, String>{
+              'file': 'فایل',
+              'directory': 'پوشه',
+              'link': 'پیوند',
+              'notFound': 'یافت نشد',
+              'pipe': 'لوله',
+              'unixDomainSock': 'سوکت',
+            }[kind] ??
+            kind
+      : kind;
+
   static const supportedLocales = [Locale('en'), Locale('fa')];
 
   static String normalizeLocale(String value) =>
