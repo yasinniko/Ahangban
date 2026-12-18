@@ -57,7 +57,7 @@ jobs:
         run: flutter test --no-pub
       - name: Linux release package
         if: runner.os == 'Linux'
-        run: BUILD_NAME=1.0.1 BUILD_NUMBER=2 SKIP_ICONS=1 bash scripts/build_linux.sh
+        run: BUILD_NAME=1.0.2 BUILD_NUMBER=3 SKIP_ICONS=1 bash scripts/build_linux.sh
       - name: Linux package installation and launch smoke test
         if: runner.os == 'Linux'
         run: |
@@ -86,40 +86,42 @@ jobs:
           path: |
             dist/linux/*.deb
             dist/linux/SHA256SUMS
-      - name: Linux independent R003-to-R005 and R004-to-R005 upgrades
+      - name: Linux independent R003/R004/R005-to-R006 upgrades
         if: runner.os == 'Linux'
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           root="$(mktemp -d)"
-          mkdir -p "$root/r003" "$root/r004"
+          mkdir -p "$root/r003" "$root/r004" "$root/r005"
           python3 scripts/packaging/download_ci_artifact.py --run 50091796048 --platform linux --output "$root/r003"
           python3 scripts/packaging/download_ci_artifact.py --run 50166593033 --platform linux --output "$root/r004"
+          python3 scripts/packaging/download_ci_artifact.py --run 50383039926 --platform linux --output "$root/r005"
           run_case() {
-            local label="$1"; local old="$2"; local profile="$root/$label-profile"
+            local label="$1"; local old="$2"; local source="$3"; local final="$4"; local profile="$root/$label-profile"
             export XDG_DATA_HOME="$profile" TMPDIR="$root/$label-tmp"
             mkdir -p "$XDG_DATA_HOME" "$TMPDIR"
             sudo dpkg --force-downgrade -i "$old"
             echo "real upgrade $label: source $(dpkg-query -W -f='${Version}' ahangban)"
-            test "$(dpkg-query -W -f='${Version}' ahangban)" = '1.0.0-1'
+            test "$(dpkg-query -W -f='${Version}' ahangban)" = "$source"
             status=0; xvfb-run -a timeout --signal=TERM 15s /usr/bin/ahangban || status=$?
             test "$status" = 124
             python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux seed
             python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux verify --require-song
             sudo dpkg -i dist/linux/*.deb
             echo "real upgrade $label: final $(dpkg-query -W -f='${Version}' ahangban)"
-            test "$(dpkg-query -W -f='${Version}' ahangban)" = '1.0.1-2'
+            test "$(dpkg-query -W -f='${Version}' ahangban)" = "$final"
             status=0; xvfb-run -a timeout --signal=TERM 15s /usr/bin/ahangban || status=$?
             test "$status" = 124
             python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux verify --require-song
           }
-          run_case r003 "$root/r003/ahangban_1.0.0-1_amd64.deb"
-          run_case r004 "$root/r004/ahangban_1.0.0-1_amd64.deb"
+          run_case r003 "$root/r003/ahangban_1.0.0-1_amd64.deb" '1.0.0-1' '1.0.2-3'
+          run_case r004 "$root/r004/ahangban_1.0.0-1_amd64.deb" '1.0.0-1' '1.0.2-3'
+          run_case r005 "$root/r005/ahangban_1.0.1-2_amd64.deb" '1.0.1-2' '1.0.2-3'
       - name: Windows release packages
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          ./scripts/build_windows.ps1 -SkipIcons -SkipPubGet -BuildName 1.0.1 -BuildNumber 2
+          ./scripts/build_windows.ps1 -SkipIcons -SkipPubGet -BuildName 1.0.2 -BuildNumber 3
           Compress-Archive -LiteralPath dist/windows/Ahangban -DestinationPath dist/windows/Ahangban-Portable.zip
           choco install innosetup --version=6.7.1 --yes --no-progress
           if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
@@ -200,7 +202,7 @@ jobs:
             }
             $env:APPDATA = $savedAppData; $env:TEMP = $savedTemp; $env:TMP = $savedTmp
           }
-      - name: Windows independent R003-to-R005 and R004-to-R005 upgrades
+      - name: Windows independent R003/R004/R005-to-R006 upgrades
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -208,11 +210,13 @@ jobs:
         run: |
           $root = Join-Path $env:RUNNER_TEMP 'ahangban-real-upgrade'
           New-Item -ItemType Directory -Force $root | Out-Null
-          $r003 = Join-Path $root 'r003'; $r004 = Join-Path $root 'r004'
+          $r003 = Join-Path $root 'r003'; $r004 = Join-Path $root 'r004'; $r005 = Join-Path $root 'r005'
           python scripts/packaging/download_ci_artifact.py --run 50091796048 --platform windows --output $r003
           if ($LASTEXITCODE -ne 0) { throw "R003 artifact provenance failed with exit code $LASTEXITCODE" }
           python scripts/packaging/download_ci_artifact.py --run 50166593033 --platform windows --output $r004
           if ($LASTEXITCODE -ne 0) { throw "R004 artifact provenance failed with exit code $LASTEXITCODE" }
+          python scripts/packaging/download_ci_artifact.py --run 50383039926 --platform windows --output $r005
+          if ($LASTEXITCODE -ne 0) { throw "R005 artifact provenance failed with exit code $LASTEXITCODE" }
           function Install-And-Run([string]$Installer, [string]$Target, [string]$ExpectedVersion) {
             $p = Start-Process -WindowStyle Hidden -FilePath $Installer -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',"/DIR=`"$Target`"") -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "Historical installer exited with code $($p.ExitCode): $Installer" }
@@ -225,20 +229,21 @@ jobs:
               if ($app.HasExited) { throw "Historical application exited with code $($app.ExitCode)" }
             } finally { if (!$app.HasExited) { Stop-Process -Id $app.Id } }
           }
-          function Run-DirectCase([string]$Label, [string]$OldInstaller) {
+          function Run-DirectCase([string]$Label, [string]$OldInstaller, [string]$SourceVersion, [string]$FinalVersion) {
             $profile = Join-Path $root "$Label-profile"; $target = Join-Path $root "$Label-install"
             New-Item -ItemType Directory -Force $profile | Out-Null
             $env:APPDATA = $profile; $env:TEMP = $profile; $env:TMP = $profile
-            Install-And-Run $OldInstaller $target '1.0.0'
-            Write-Host "real upgrade ${Label}: source 1.0.0"
+            Install-And-Run $OldInstaller $target $SourceVersion
+            Write-Host "real upgrade ${Label}: source $SourceVersion"
             python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows seed
             if ($LASTEXITCODE -ne 0) { throw "Historical schema seeding failed in $Label" }
             python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows verify --require-song
             if ($LASTEXITCODE -ne 0) { throw "Old binary did not preserve fixture in $Label" }
-            Install-And-Run (Join-Path (Join-Path $PWD 'dist/windows') 'Ahangban-Setup.exe') $target '1.0.1'
-            Write-Host "real upgrade ${Label}: final 1.0.1"
+            Install-And-Run (Join-Path (Join-Path $PWD 'dist/windows') 'Ahangban-Setup.exe') $target $FinalVersion
+            Write-Host "real upgrade ${Label}: final $FinalVersion"
             python scripts/packaging/upgrade_fixture.py --profile $profile --platform windows verify --require-song
-            if ($LASTEXITCODE -ne 0) { throw "R005 upgrade verification failed in $Label" }
+            if ($LASTEXITCODE -ne 0) { throw "R006 upgrade verification failed in $Label" }
           }
-          Run-DirectCase r003 (Join-Path $r003 'Ahangban-Setup.exe')
-          Run-DirectCase r004 (Join-Path $r004 'Ahangban-Setup.exe')
+          Run-DirectCase r003 (Join-Path $r003 'Ahangban-Setup.exe') '1.0.0' '1.0.2'
+          Run-DirectCase r004 (Join-Path $r004 'Ahangban-Setup.exe') '1.0.0' '1.0.2'
+          Run-DirectCase r005 (Join-Path $r005 'Ahangban-Setup.exe') '1.0.1' '1.0.2'

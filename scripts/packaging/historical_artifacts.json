@@ -22,5 +22,20 @@
       "digest": "3a3161fcb397e4e709662b5ecec6f86095b6aad15b766a2c445398fba1a22edf",
       "files": {"Ahangban-Setup.exe": "9cf675b2800f8d22fec7ac55b67e3b8d1b188e0e31ceede1964791c26d3dcfea"}
     }
+  },
+  "50383039926": {
+    "linux": {
+      "artifact": "ahangban-preview-Linux",
+      "digest": "ab23cd2f2a4808cb4e6eb34d2f07dedba788c873e64615d57461e3f57ceae3b1",
+      "files": {"ahangban_1.0.1-2_amd64.deb": "47aee2dc0a0f56d9efb3803573632bd6a4ae189f21560c4c801ecf47ec687975"}
+    },
+    "windows": {
+      "artifact": "ahangban-preview-Windows",
+      "digest": "2c3d7553f466a713f8e354c4682f60a83038747006d2956865e08e6556b21c47",
+      "files": {
+        "Ahangban-Setup.exe": "a263e88e5538c5dd2a89ca39c6ce22233b5362be8f10c3fd5a2639f1a7ba0949",
+        "Ahangban-Portable.zip": "9e4542fc73159991bcf2656d3e7869bf9de56b903fb3a4b137bbe8b01fc6a0f2"
+      }
+    }
   }
 }
