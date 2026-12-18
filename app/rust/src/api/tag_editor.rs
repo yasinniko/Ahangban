@@ -121,6 +121,16 @@ fn write_tags_atomic_inner(path: &str, tags: &AudioTags) -> Result<(), String> {
 // Conservative no-clobber move for regular files on one filesystem.
 // The operating system performs the no-replace rename as one operation.
 // Cross-volume moves and sidecar pairs require a durable recovery journal.
+#[cfg(all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64"))]
+#[path = "tag_editor/linux_move.rs"]
+mod linux_move;
+
+#[cfg(all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64"))]
+fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String> {
+    linux_move::move_file(Path::new(source), Path::new(destination)).map_err(|e| format!("safe move refused: {e}"))
+}
+
+#[cfg(not(all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64")))]
 fn move_file_atomic_inner(source: &str, destination: &str) -> Result<(), String> {
     let src = Path::new(source);
     let dest = Path::new(destination);
@@ -207,22 +217,6 @@ fn rename_no_replace(src: &Path, dest: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
-}
-
-#[cfg(all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64"))]
-fn rename_no_replace(src: &Path, dest: &Path) -> std::io::Result<()> {
-    use std::os::unix::ffi::OsStrExt;
-    use std::ffi::CString;
-    use std::os::raw::c_long;
-    extern "C" { fn syscall(number: c_long, ...) -> c_long; }
-    let convert = |path: &Path| CString::new(path.as_os_str().as_bytes())
-        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e));
-    let src = convert(src)?;
-    let dest = convert(dest)?;
-    // Linux x86_64 SYS_renameat2, AT_FDCWD, RENAME_NOREPLACE.
-    let result = unsafe { syscall(316, -100 as std::os::raw::c_int, src.as_ptr(),
-        -100 as std::os::raw::c_int, dest.as_ptr(), 1u32) };
-    if result == -1 { Err(std::io::Error::last_os_error()) } else { Ok(()) }
 }
 
 #[cfg(not(any(windows, all(target_os = "linux", target_arch = "x86_64", target_pointer_width = "64"))))]
