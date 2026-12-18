@@ -5,6 +5,8 @@ import 'package:app/core/errors/app_failure.dart';
 /// File evidence collected at parse time. A missing record always requires a
 /// fresh parse, including for libraries created before incremental scanning.
 /// Equal stat values cannot detect edits that preserve size and timestamps.
+/// Non-MP3 tag sidecars are not included in this stamp. Sidecar-only edits
+/// require clearing the stored evidence before reindexing.
 class ScanFileStamp {
   const ScanFileStamp(this.size, this.modifiedMicros, this.changedMicros);
 

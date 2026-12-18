@@ -57,9 +57,9 @@ class JobExecutor {
     this._detectDuplicates,
     this._tagEditor,
     this._journal,
-    ScanEvidenceRepository? scanEvidence,
+    this._scanEvidence,
     JobConcurrencyController? concurrency,
-  }) : _scanEvidence = scanEvidence, _concurrency = concurrency ?? JobConcurrencyController();
+  }) : _concurrency = concurrency ?? JobConcurrencyController();
 
   final IJobQueueRepository _jobQueue;
   final AppLogger _logger;
