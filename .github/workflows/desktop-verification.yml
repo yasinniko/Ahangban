@@ -70,9 +70,23 @@ jobs:
           test "$status" = 124
           python3 scripts/packaging/upgrade_fixture.py --profile "$XDG_DATA_HOME" --platform linux verify
           test -s "$XDG_DATA_HOME/ahangban/ahangban_database.sqlite"
+          clean_profile="$(mktemp -d)"
+          XDG_DATA_HOME="$clean_profile" TMPDIR="$clean_profile" status=0
+          XDG_DATA_HOME="$clean_profile" TMPDIR="$clean_profile" xvfb-run -a timeout --signal=TERM 15s ahangban || status=$?
+          test "$status" = 124
+          test -s "$clean_profile/ahangban/ahangban_database.sqlite"
           sha256sum dist/linux/*.deb > dist/linux/SHA256SUMS
           cat dist/linux/SHA256SUMS
-      - name: Linux real R003 to R004 to R005 upgrade
+      - name: Upload Linux preview before historical upgrade gate
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ahangban-preview-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            dist/linux/*.deb
+            dist/linux/SHA256SUMS
+      - name: Linux independent R003-to-R005 and R004-to-R005 upgrades
         if: runner.os == 'Linux'
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -139,7 +153,26 @@ jobs:
             "$($_.Hash.ToLowerInvariant())  $(Split-Path -Leaf $_.Path)"
           } | Set-Content dist/windows/SHA256SUMS
           Get-Content dist/windows/SHA256SUMS
-      - name: Windows real R003 to R004 to R005 upgrade
+          $cleanProfile = Join-Path $env:RUNNER_TEMP 'ahangban-clean-start'
+          New-Item -ItemType Directory -Force $cleanProfile | Out-Null
+          $env:APPDATA = $cleanProfile; $env:TEMP = $cleanProfile; $env:TMP = $cleanProfile
+          $cleanApp = Start-Process -WindowStyle Hidden -FilePath (Join-Path $target 'ahangban.exe') -PassThru
+          try {
+            Start-Sleep -Seconds 10
+            if ($cleanApp.HasExited) { throw "Clean-profile application exited with code $($cleanApp.ExitCode)" }
+          } finally { if (!$cleanApp.HasExited) { Stop-Process -Id $cleanApp.Id } }
+          if (!(Test-Path -LiteralPath (Join-Path $cleanProfile 'Ahangban/ahangban_database.sqlite'))) { throw 'Clean profile did not initialize a database' }
+      - name: Upload Windows preview before historical upgrade gate
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ahangban-preview-${{ runner.os }}
+          if-no-files-found: error
+          path: |
+            dist/windows/Ahangban-Setup.exe
+            dist/windows/Ahangban-Portable.zip
+            dist/windows/SHA256SUMS
+      - name: Windows independent R003-to-R005 and R004-to-R005 upgrades
         if: runner.os == 'Windows'
         shell: pwsh
         env:
@@ -181,13 +214,3 @@ jobs:
           }
           Run-DirectCase r003 (Join-Path $r003 'Ahangban-Setup.exe')
           Run-DirectCase r004 (Join-Path $r004 'Ahangban-Setup.exe')
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ahangban-preview-${{ runner.os }}
-          if-no-files-found: error
-          path: |
-            dist/linux/*.deb
-            dist/linux/SHA256SUMS
-            dist/windows/Ahangban-Setup.exe
-            dist/windows/Ahangban-Portable.zip
-            dist/windows/SHA256SUMS
