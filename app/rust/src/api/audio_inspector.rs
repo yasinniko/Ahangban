@@ -120,8 +120,7 @@ fn inspect_inner(path: &str) -> Result<AudioInspectionResult, String> {
 
     // Stream into memory with a hard cap to avoid OOM on huge files during
     // header/frame inspection; hashing uses a second streaming pass for MP3.
-    let read_cap = (file_size as usize).min(64 * 1024 * 1024);
-    let mut header_buf = vec![0u8; read_cap.min(file_size as usize).min(2 * 1024 * 1024)];
+    let mut header_buf = vec![0u8; file_size.min(2 * 1024 * 1024) as usize];
     file.seek(SeekFrom::Start(0)).ok();
     let n = file
         .read(&mut header_buf)
@@ -236,12 +235,19 @@ fn inspect_wav(
         * (channels.max(1) as i64)
         * ((bits_per_sample.max(1) / 8) as i64);
     let duration_ms = if bytes_per_sec > 0 {
-        Some((data_size as i64 * 1000) / bytes_per_sec)
+        Some(
+            (((u128::from(data_size) * 1000) / bytes_per_sec as u128).min(i64::MAX as u128)) as i64,
+        )
     } else {
         None
     };
     let bitrate = if duration_ms.unwrap_or(0) > 0 {
-        Some(((data_size * 8) / (duration_ms.unwrap() as u64 / 1000).max(1)) as i32 / 1000)
+        Some(
+            (((u128::from(data_size) * 8)
+                / u128::from((duration_ms.unwrap() as u64 / 1000).max(1)))
+                / 1000)
+                .min(i32::MAX as u128) as i32,
+        )
     } else {
         None
     };
@@ -363,7 +369,17 @@ fn inspect_flac(path: &str, file_size: u64, bytes: &[u8]) -> Result<AudioInspect
     }
 
     // FLAC: skip metadata blocks; hash from first audio frame onward.
-    let audio_start = find_flac_audio_start(bytes).unwrap_or(4);
+    let Some(audio_start) = find_flac_audio_start(bytes) else {
+        return Ok(corrupted(
+            path,
+            file_size,
+            "flac",
+            true,
+            vec!["truncated_flac_stream", "invalid_flac_metadata"],
+            None,
+            Some("incomplete FLAC metadata or metadata exceeds inspection limit".into()),
+        ));
+    };
     if (audio_start as u64) >= file_size {
         reasons.push("truncated_flac_stream");
     }
@@ -496,7 +512,7 @@ fn find_flac_audio_start(bytes: &[u8]) -> Option<usize> {
             return Some(offset);
         }
         if offset >= bytes.len() {
-            return Some(offset);
+            return None;
         }
     }
 }
@@ -526,7 +542,7 @@ fn hash_file_range(path: &Path, start: u64, length: u64) -> Result<String, Strin
     let mut remaining = length;
     let mut buf = [0u8; 64 * 1024];
     while remaining > 0 {
-        let to_read = (remaining as usize).min(buf.len());
+        let to_read = remaining.min(buf.len() as u64) as usize;
         let n = file.read(&mut buf[..to_read]).map_err(|e| e.to_string())?;
         if n == 0 {
             return Err("audio payload truncated during hashing".into());
@@ -719,5 +735,17 @@ mod tests {
         assert!(res.corruption_reasons.contains("truncated_wav_audio"));
 
         remove_file(path).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod metadata_bounds_tests {
+    use super::*;
+
+    #[test]
+    fn rejects_incomplete_flac_metadata() {
+        assert_eq!(find_flac_audio_start(b"fLaC\x00\xff\xff\xff"), None);
+        assert_eq!(find_flac_audio_start(b"fLaC\x80\x00\x00\x10abc"), None);
+        assert_eq!(find_flac_audio_start(b"fLaC\x00\x00\x00\x00"), None);
     }
 }
