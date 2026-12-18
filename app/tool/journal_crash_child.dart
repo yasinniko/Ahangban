@@ -26,23 +26,22 @@ void _loadWindowsSqliteAsset() {
 }
 
 Future<void> main(List<String> args) async {
-  if (args.length != 3) {
-    throw ArgumentError('expected database, media, and marker paths');
+  if (args.length != 4) {
+    throw ArgumentError('expected database, media, marker, and phase');
   }
   _loadWindowsSqliteAsset();
   final database = AppDatabase.forTesting(NativeDatabase(File(args[0])));
   final keepAlive = Timer.periodic(const Duration(seconds: 1), (_) {});
   try {
     final journal = FileOperationJournal(database);
-    await journal.prepare('child-earlier', {'beforePath': args[1]});
-    await journal.advance('child-earlier', FileOperationPhase.executing);
+    final phase = FileOperationPhase.values.byName(args[3]);
     await journal.prepare('child-crash', {'beforePath': args[1]});
-    await journal.advance('child-crash', FileOperationPhase.executing);
-    await journal.advance('child-crash', FileOperationPhase.fileCommitted);
-    await journal.advance('child-crash', FileOperationPhase.databaseCommitted);
+    for (final step in FileOperationPhase.values.skip(1).take(phase.index)) {
+      await journal.advance('child-crash', step);
+    }
     final marker = File(args[2]);
     final temporaryMarker = File('${marker.path}.tmp');
-    await temporaryMarker.writeAsString('databaseCommitted\n', flush: true);
+    await temporaryMarker.writeAsString('${phase.name}\n', flush: true);
     await temporaryMarker.rename(marker.path);
     // The parent test terminates this process after observing the durable
     // marker. Keeping the isolate alive makes the termination a real process

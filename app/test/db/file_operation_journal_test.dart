@@ -45,6 +45,18 @@ Future<void> _waitForMarker(
   }
 }
 
+Future<void> _deleteCrashDirectory(Directory root) async {
+  for (var attempt = 0; ; attempt++) {
+    try {
+      await root.delete(recursive: true);
+      return;
+    } on FileSystemException {
+      if (!Platform.isWindows || attempt >= 20) rethrow;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+  }
+}
+
 void main() {
   test(
     'quarantine inspection observes source and destination aliases',
@@ -170,75 +182,83 @@ void main() {
     },
   );
 
-  test(
-    'forced child termination preserves committed journal for startup',
-    timeout: const Timeout(Duration(minutes: 2)),
-    () async {
-      final root = await Directory.systemTemp.createTemp(
-        'ahangban-child-crash-',
-      );
-      addTearDown(() => root.delete(recursive: true));
-      final disk = File(p.join(root.path, 'library.sqlite'));
-      final media = File(p.join(root.path, 'media.wav'))
-        ..writeAsStringSync('preserve');
-      final marker = File(p.join(root.path, 'database-committed.marker'));
-      final dartExecutable = _dartExecutable();
-      final child = await Process.start(
-        dartExecutable,
-        ['tool/journal_crash_child.dart', disk.path, media.path, marker.path],
-        workingDirectory: Directory.current.path,
-        environment: Platform.isLinux
-            ? {...Platform.environment, 'LD_PRELOAD': 'libsqlite3.so.0'}
-            : null,
-        runInShell: false,
-      );
-      var childTerminated = false;
-      addTearDown(() async {
-        if (!childTerminated) {
-          child.kill(ProcessSignal.sigkill);
-        }
-        await child.exitCode.timeout(const Duration(seconds: 5));
-      });
-      final childStdout = StringBuffer();
-      final childStderr = StringBuffer();
-      child.stdout.transform(systemEncoding.decoder).listen(childStdout.write);
-      child.stderr.transform(systemEncoding.decoder).listen(childStderr.write);
-      final markerDeadline = DateTime.now().add(const Duration(seconds: 30));
-      while (!await marker.exists()) {
-        if (DateTime.now().isAfter(markerDeadline)) {
-          child.kill(ProcessSignal.sigkill);
-          fail(
-            'child did not publish databaseCommitted marker '
-            '(stdout=$childStdout stderr=$childStderr)',
-          );
-        }
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-      }
-      expect(await marker.readAsString(), 'databaseCommitted\n');
+  for (final phase in FileOperationPhase.values) {
+    test(
+      'forced child termination at ${phase.name} preserves journal',
+      timeout: const Timeout(Duration(minutes: 2)),
+      () async {
+        final root = await Directory.systemTemp.createTemp(
+          'ahangban-child-crash-',
+        );
+        addTearDown(() => _deleteCrashDirectory(root));
+        final disk = File(p.join(root.path, 'library.sqlite'));
+        final media = File(p.join(root.path, 'media.wav'))
+          ..writeAsStringSync('preserve');
+        final marker = File(p.join(root.path, 'phase.marker'));
+        final dartExecutable = _dartExecutable();
+        final child = await Process.start(
+          dartExecutable,
+          [
+            'tool/journal_crash_child.dart',
+            disk.path,
+            media.path,
+            marker.path,
+            phase.name,
+          ],
+          workingDirectory: Directory.current.path,
+          environment: Platform.isLinux
+              ? {...Platform.environment, 'LD_PRELOAD': 'libsqlite3.so.0'}
+              : null,
+          runInShell: false,
+        );
+        var childTerminated = false;
+        addTearDown(() async {
+          if (!childTerminated) {
+            child.kill(ProcessSignal.sigkill);
+          }
+          await child.exitCode.timeout(const Duration(seconds: 5));
+        });
+        final childStdout = StringBuffer();
+        final childStderr = StringBuffer();
+        child.stdout
+            .transform(systemEncoding.decoder)
+            .listen(childStdout.write);
+        child.stderr
+            .transform(systemEncoding.decoder)
+            .listen(childStderr.write);
+        await _waitForMarker(marker, childStdout, childStderr);
+        expect(await marker.readAsString(), '${phase.name}\n');
 
-      // SIGKILL/TerminateProcess is intentionally used: this is an abrupt
-      // process death, not a simulated power loss or a graceful close.
-      expect(child.kill(ProcessSignal.sigkill), isTrue);
-      childTerminated = true;
-      final exitCode = await child.exitCode;
-      expect(exitCode, isNot(0));
+        // SIGKILL/TerminateProcess is intentionally used: this is an abrupt
+        // process death, not a simulated power loss or a graceful close.
+        expect(child.kill(ProcessSignal.sigkill), isTrue);
+        childTerminated = true;
+        final exitCode = await child.exitCode;
+        expect(exitCode, isNot(0));
 
-      final reopened = AppDatabase.forTesting(NativeDatabase(disk));
-      addTearDown(reopened.close);
-      final recovery = FileOperationJournal(reopened);
-      expect(await recovery.completeDatabaseCommitted(), 1);
-      expect(
-        (await recovery.inspect('child-crash')).phase,
-        FileOperationPhase.completed,
-      );
-      expect(await recovery.interrupted(), ['child-earlier']);
-      expect(
-        (await recovery.inspect('child-earlier')).phase,
-        FileOperationPhase.executing,
-      );
-      expect(await media.readAsString(), 'preserve');
-    },
-  );
+        final reopened = AppDatabase.forTesting(NativeDatabase(disk));
+        addTearDown(reopened.close);
+        final recovery = FileOperationJournal(reopened);
+        final autoCompletes = phase == FileOperationPhase.databaseCommitted;
+        final terminal = autoCompletes || phase == FileOperationPhase.completed;
+        expect((await recovery.inspect('child-crash')).phase, phase);
+        expect(
+          await recovery.completeDatabaseCommitted(),
+          autoCompletes ? 1 : 0,
+        );
+        expect(await recovery.completeDatabaseCommitted(), 0);
+        expect(
+          (await recovery.inspect('child-crash')).phase,
+          autoCompletes ? FileOperationPhase.completed : phase,
+        );
+        expect(
+          await recovery.interrupted(),
+          terminal ? isEmpty : ['child-crash'],
+        );
+        expect(await media.readAsString(), 'preserve');
+      },
+    );
+  }
 
   test(
     'database lease blocks a second process until owner termination',
