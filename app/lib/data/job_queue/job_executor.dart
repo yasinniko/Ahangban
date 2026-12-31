@@ -7,6 +7,7 @@ import 'package:app/application/detect_duplicates_use_case.dart';
 import 'package:app/application/execute_undo_use_case.dart';
 import 'package:app/core/errors/app_failure.dart';
 import 'package:app/core/logging/app_logger.dart';
+import 'package:app/data/job_queue/audio_import_header.dart';
 import 'package:app/data/settings/job_concurrency_controller.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
 import 'package:app/domain/entities/job.dart';
@@ -353,34 +354,14 @@ Future<String> inspectImportAudio({required String path}) async {
   } on FileSystemException {
     throw const CorruptionFailure('Audio file is unreadable or was removed');
   }
-  bool prefix(String signature, [int offset = 0]) =>
-      bytes.length >= offset + signature.length &&
-      signature.codeUnits.asMap().entries.every(
-        (e) => bytes[offset + e.key] == e.value,
-      );
-  final ext = p.extension(path).toLowerCase();
-  final signature = switch (ext) {
-    '.wav' => prefix('RIFF') && prefix('WAVE', 8),
-    '.flac' => prefix('fLaC'),
-    '.mp3' =>
-      prefix('ID3') ||
-          (bytes.length >= 2 && bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0),
-    '.ogg' || '.opus' => prefix('OggS'),
-    '.m4a' || '.alac' => prefix('ftyp', 4),
-    '.aac' =>
-      prefix('ADIF') ||
-          (bytes.length >= 2 && bytes[0] == 0xff && (bytes[1] & 0xf6) == 0xf0),
-    '.aiff' ||
-    '.aif' => prefix('FORM') && (prefix('AIFF', 8) || prefix('AIFC', 8)),
-    '.wma' =>
-      bytes.length >= 16 &&
-          List<int>.generate(16, (i) => bytes[i]).join(',') ==
-              '48,38,178,117,142,102,207,17,166,217,0,170,0,98,206,108',
-    _ => false,
-  };
-  if (!signature) {
-    throw const CorruptionFailure('Audio container header is invalid');
+  if (bytes.isEmpty && before.size != 0) {
+    throw const CorruptionFailure('Audio header disappeared during inspection');
   }
+  final headerError = audioImportHeaderError(
+    p.extension(path).toLowerCase(),
+    bytes,
+  );
+  if (headerError != null) throw CorruptionFailure(headerError);
   final inspection = await Isolate.run(() async {
     await RustLib.init();
     try {

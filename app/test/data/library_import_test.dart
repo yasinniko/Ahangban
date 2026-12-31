@@ -187,6 +187,46 @@ void main() {
   );
 
   test(
+    'header failures persist distinct messages without changing media',
+    () async {
+      final fixtures = <String, (List<int>, String)>{
+        'empty.mp3': ([], 'empty (0 bytes)'),
+        'unknown.mp3': (
+          'not audio'.codeUnits,
+          'Unknown or invalid audio header',
+        ),
+        'ogg.mp3': ('OggS'.codeUnits, 'does not match the Ogg header'),
+        'flac.mp3': ('fLaC'.codeUnits, 'does not match the FLAC header'),
+      };
+      for (final entry in fixtures.entries) {
+        await File('${root.path}/${entry.key}').writeAsBytes(entry.value.$1);
+      }
+      final coordinator = pump(probe: inspectImportAudio);
+      final seed = await coordinator.start(root.path);
+      await coordinator.kick();
+      final result = await imports.get(seed.id);
+      expect([result.processed, result.failed], [0, 4]);
+      expect(result.state, ImportState.completed);
+      final jobs = (await queue.listJobs(status: JobStatus.failed).run())
+          .getOrElse((failure) => throw failure);
+      expect(jobs.length, 4);
+      for (final entry in fixtures.entries) {
+        expect(
+          jobs.where(
+            (job) => job.errorMessage?.contains(entry.value.$2) ?? false,
+          ),
+          hasLength(1),
+        );
+        expect(
+          await File('${root.path}/${entry.key}').readAsBytes(),
+          entry.value.$1,
+        );
+      }
+      expect((await library.listSongs().run()).getOrElse((_) => []), isEmpty);
+    },
+  );
+
+  test(
     'rename after discovery fails old job and permits a new import of the new path',
     () async {
       final original = await file('old.wav');
