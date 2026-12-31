@@ -25,11 +25,55 @@ class JobRecords extends Table {
   DateTimeColumn get startedAt => dateTime().nullable()();
   DateTimeColumn get completedAt => dateTime().nullable()();
   TextColumn get errorMessage => text().nullable()();
+
   /// JSON object encoded as text (string map for Phase 3).
   TextColumn get payloadJson => text().withDefault(const Constant('{}'))();
 
+  // A claim survives restart; paused/resumed work cannot be reclaimed until
+  // the previous worker has left its cooperative boundary.
+  TextColumn get leaseToken => text().nullable()();
+  BoolColumn get recoveryReview =>
+      boolean().withDefault(const Constant(false))();
+  TextColumn get importSessionId => text().nullable()();
+  TextColumn get importPathKey => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {id};
+}
+
+/// One durable import, including interrupted discovery and terminal counters.
+class ImportSessionRecords extends Table {
+  TextColumn get id => text()();
+  TextColumn get rootPath => text()();
+  TextColumn get state => text()();
+  BoolColumn get scanComplete => boolean().withDefault(const Constant(false))();
+  TextColumn get scanLease => text().nullable()();
+  IntColumn get total => integer().withDefault(const Constant(0))();
+  IntColumn get discovered => integer().withDefault(const Constant(0))();
+  IntColumn get queued => integer().withDefault(const Constant(0))();
+  IntColumn get processed => integer().withDefault(const Constant(0))();
+  IntColumn get skipped => integer().withDefault(const Constant(0))();
+  IntColumn get failed => integer().withDefault(const Constant(0))();
+  IntColumn get cancelled => integer().withDefault(const Constant(0))();
+  IntColumn get scanErrors => integer().withDefault(const Constant(0))();
+  TextColumn get errorMessage => text().nullable()();
+  DateTimeColumn get createdAt => dateTime()();
+  DateTimeColumn get updatedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
+/// Idempotent discovery journal, read one path at a time during streaming.
+class ImportEntryRecords extends Table {
+  TextColumn get sessionId => text().references(ImportSessionRecords, #id)();
+  TextColumn get pathKey => text()();
+  TextColumn get filePath => text()();
+  TextColumn get disposition => text()();
+  TextColumn get errorMessage => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {sessionId, pathKey};
 }
 
 /// Local library songs (foundation for Phase 4 virtualized UI).
@@ -85,6 +129,7 @@ class AudioAnalysisRecords extends Table {
 /// A set of songs believed to be duplicates of each other.
 class DuplicateGroupRecords extends Table {
   TextColumn get id => text()();
+
   /// Highest-confidence strategy that formed the group.
   TextColumn get matchStrategy => text()();
   TextColumn get recommendedSongId => text().nullable()();
@@ -100,7 +145,8 @@ class DuplicateGroupMemberRecords extends Table {
   TextColumn get groupId => text()();
   TextColumn get songId => text()();
   RealColumn get qualityScore => real().withDefault(const Constant(0.0))();
-  BoolColumn get isRecommended => boolean().withDefault(const Constant(false))();
+  BoolColumn get isRecommended =>
+      boolean().withDefault(const Constant(false))();
 
   @override
   Set<Column> get primaryKey => {groupId, songId};
@@ -124,6 +170,8 @@ class CorruptedFileRecords extends Table {
   tables: [
     AppMetas,
     JobRecords,
+    ImportSessionRecords,
+    ImportEntryRecords,
     SongRecords,
     ProviderResponseCaches,
     AudioAnalysisRecords,
@@ -144,34 +192,76 @@ class AppDatabase extends _$AppDatabase {
       p.join(Directory.systemTemp.path, 'musesync_phase1.sqlite');
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (Migrator m) async {
-          await m.createAll();
-        },
-        onUpgrade: (Migrator m, int from, int to) async {
-          if (from < 2) {
-            await m.createTable(jobRecords);
-          }
-          if (from < 3) {
-            await m.createTable(songRecords);
-          }
-          if (from < 4) {
-            await m.createTable(providerResponseCaches);
-          }
-          if (from < 5) {
-            await m.createTable(audioAnalysisRecords);
-            await m.createTable(duplicateGroupRecords);
-            await m.createTable(duplicateGroupMemberRecords);
-            await m.createTable(corruptedFileRecords);
-          }
-          if (from < 6) {
-            await m.addColumn(corruptedFileRecords, corruptedFileRecords.ignored);
-          }
-        },
-      );
+    onCreate: (Migrator m) async {
+      await m.createAll();
+      await _createImportIndexes();
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await m.createTable(jobRecords);
+      }
+      if (from < 3) {
+        await m.createTable(songRecords);
+      }
+      if (from < 4) {
+        await m.createTable(providerResponseCaches);
+      }
+      if (from < 5) {
+        await m.createTable(audioAnalysisRecords);
+        await m.createTable(duplicateGroupRecords);
+        await m.createTable(duplicateGroupMemberRecords);
+        await m.createTable(corruptedFileRecords);
+      }
+      if (from < 6 && from >= 5) {
+        await m.addColumn(corruptedFileRecords, corruptedFileRecords.ignored);
+      }
+      // from < 2 creates the current JobRecords table above.
+      if (from < 7) {
+        if (from >= 2) {
+          await m.addColumn(jobRecords, jobRecords.leaseToken);
+          await m.addColumn(jobRecords, jobRecords.recoveryReview);
+          await m.addColumn(jobRecords, jobRecords.importSessionId);
+          await m.addColumn(jobRecords, jobRecords.importPathKey);
+        }
+        await m.createTable(importSessionRecords);
+        await m.createTable(importEntryRecords);
+        await _createImportIndexes();
+      }
+    },
+  );
+
+  Future<void> _createImportIndexes() async {
+    await customStatement(
+      'CREATE UNIQUE INDEX IF NOT EXISTS job_import_path_unique '
+      "ON job_records(import_path_key) WHERE status IN ('pending','running','paused','completed') OR lease_token IS NOT NULL",
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS job_import_session_status '
+      'ON job_records(import_session_id, status, created_at)',
+    );
+  }
+
+  // Held until process exit. Startup recovery must not revoke a live worker
+  // in another application process using the same SQLite file.
+  static RandomAccessFile? _processLock;
+  static Future<void> acquireProcessLock() async {
+    final lock = await File(
+      '$databaseFilePath.lock',
+    ).open(mode: FileMode.append);
+    try {
+      await lock.lock(FileLock.exclusive);
+      _processLock = lock;
+    } catch (_) {
+      await lock.close();
+      rethrow;
+    }
+  }
+
+  static bool get holdsProcessLock => _processLock != null;
 }
 
 /// Strict requirement: Drift (SQLite) must run in a Background Isolate.

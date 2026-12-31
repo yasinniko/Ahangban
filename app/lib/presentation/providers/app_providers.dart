@@ -1,4 +1,5 @@
 import 'package:app/core/errors/app_failure.dart';
+import 'package:app/application/library_import_coordinator.dart';
 import 'package:app/data/job_queue/job_executor.dart';
 import 'package:app/di/service_locator.dart';
 import 'package:app/domain/dtos/undo_payload.dart';
@@ -27,24 +28,26 @@ final jobsStreamProvider = StreamProvider<List<Job>>((ref) {
   return ref.watch(jobQueueRepositoryProvider).watchJobs();
 });
 
-final jobsByStatusProvider =
-    Provider.family<AsyncValue<List<Job>>, JobStatus?>((ref, status) {
-  final asyncJobs = ref.watch(jobsStreamProvider);
-  return asyncJobs.whenData((jobs) {
-    if (status == null) {
-      return jobs;
-    }
-    return jobs.where((job) => job.status == status).toList(growable: false);
-  });
-});
+final jobsByStatusProvider = Provider.family<AsyncValue<List<Job>>, JobStatus?>(
+  (ref, status) {
+    final asyncJobs = ref.watch(jobsStreamProvider);
+    return asyncJobs.whenData((jobs) {
+      if (status == null) {
+        return jobs;
+      }
+      return jobs.where((job) => job.status == status).toList(growable: false);
+    });
+  },
+);
 
 /// Live library songs (bounded watch; UI still virtualizes).
 final songsStreamProvider = StreamProvider<List<Song>>((ref) {
   return ref.watch(musicLibraryRepositoryProvider).watchSongs();
 });
 
-final jobActionsProvider =
-    NotifierProvider<JobActionsController, void>(JobActionsController.new);
+final jobActionsProvider = NotifierProvider<JobActionsController, void>(
+  JobActionsController.new,
+);
 
 /// Presentation controller for job queue mutations (no widget business logic).
 class JobActionsController extends Notifier<void> {
@@ -55,7 +58,23 @@ class JobActionsController extends Notifier<void> {
   UiMessageController get _messages => ref.read(uiMessageProvider.notifier);
 
   Future<void> pause(String jobId) => _run(_repo.pause(jobId));
-  Future<void> resume(String jobId) => _run(_repo.resume(jobId));
+  Future<void> resume(String jobId) async {
+    final result = await _repo.resume(jobId).run();
+    await result.match(
+      (failure) async {
+        _messages.show(FailureMapper.toUserMessage(failure), isError: true);
+      },
+      (job) async {
+        _messages.show('Job is pending');
+        if (job.payload.containsKey('importSessionId')) {
+          await getIt<LibraryImportCoordinator>().kick();
+        } else {
+          await ref.read(jobExecutorProvider).processPending().run();
+        }
+      },
+    );
+  }
+
   Future<void> cancel(String jobId) => _run(_repo.cancel(jobId));
 
   /// Dispatches / executes an [UndoPayload] job from the Operations Queue.
@@ -77,33 +96,21 @@ class JobActionsController extends Notifier<void> {
       runnable = resumed.getOrElse((l) => throw StateError(l.message));
     }
 
-    if (runnable.status != JobStatus.pending &&
-        runnable.status != JobStatus.running) {
-      final fresh = Job(
-        id: '${job.id}-replay',
-        type: JobType.undo,
-        status: JobStatus.pending,
-        createdAt: DateTime.now().toUtc(),
-        payload: payload.toJobPayload(),
+    if (runnable.status != JobStatus.pending) {
+      _messages.show(
+        'Only pending undo jobs can execute; review previous outcomes first.',
+        isError: true,
       );
-      final enqueued = await _repo.enqueue(fresh).run();
-      final enqueueFailure = enqueued.fold<AppFailure?>((f) => f, (_) => null);
-      if (enqueueFailure != null) {
-        _messages.show(
-          FailureMapper.toUserMessage(enqueueFailure),
-          isError: true,
-        );
-        return;
-      }
-      runnable = enqueued.getOrElse((l) => throw StateError(l.message));
+      return;
     }
 
-    final executed = await ref.read(jobExecutorProvider).execute(runnable).run();
+    final executed = await ref
+        .read(jobExecutorProvider)
+        .execute(runnable)
+        .run();
     executed.match(
-      (failure) => _messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
+      (failure) =>
+          _messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (_) => _messages.show(
         'Undo completed for ${payload.songId.substring(0, 8)}…',
       ),
@@ -113,10 +120,8 @@ class JobActionsController extends Notifier<void> {
   Future<void> _run(AppTask<Job> task) async {
     final result = await task.run();
     result.match(
-      (failure) => _messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
+      (failure) =>
+          _messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (job) => _messages.show(
         'Job ${job.id.substring(0, 8)}… is now ${job.status.name}',
       ),
@@ -126,8 +131,8 @@ class JobActionsController extends Notifier<void> {
 
 final libraryPagingProvider =
     NotifierProvider<LibraryPagingController, LibraryPageState>(
-  LibraryPagingController.new,
-);
+      LibraryPagingController.new,
+    );
 
 class LibraryPageState {
   const LibraryPageState({
@@ -194,10 +199,9 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
           isLoading: false,
           errorMessage: FailureMapper.toUserMessage(failure),
         );
-        ref.read(uiMessageProvider.notifier).show(
-              FailureMapper.toUserMessage(failure),
-              isError: true,
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show(FailureMapper.toUserMessage(failure), isError: true);
       },
       (songs) {
         state = state.copyWith(
@@ -224,10 +228,9 @@ class LibraryPagingController extends Notifier<LibraryPageState> {
           isLoading: false,
           errorMessage: FailureMapper.toUserMessage(failure),
         );
-        ref.read(uiMessageProvider.notifier).show(
-              FailureMapper.toUserMessage(failure),
-              isError: true,
-            );
+        ref
+            .read(uiMessageProvider.notifier)
+            .show(FailureMapper.toUserMessage(failure), isError: true);
       },
       (page) {
         state = state.copyWith(

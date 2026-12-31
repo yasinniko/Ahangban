@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:app/core/logging/app_logger.dart';
 import 'package:app/data/job_queue/drift_job_queue_repository.dart';
+import 'package:app/data/imports/drift_import_repository.dart';
 import 'package:app/data/scanner/local_directory_scanner.dart';
 import 'package:app/data/scanner/supported_audio_formats.dart';
 import 'package:app/application/scan_and_enqueue_use_case.dart';
@@ -87,7 +88,7 @@ void main() {
       final queue = DriftJobQueueRepository(db, logger);
       final useCase = ScanAndEnqueueUseCase(
         LocalDirectoryScanner(logger),
-        queue,
+        DriftImportRepository(db),
         logger,
       );
 
@@ -99,10 +100,7 @@ void main() {
       expect(list.length, 2);
       expect(list.every((j) => j.type == JobType.audioParse), isTrue);
       expect(list.every((j) => j.status == JobStatus.pending), isTrue);
-      expect(
-        list.every((j) => j.payload.containsKey('filePath')),
-        isTrue,
-      );
+      expect(list.every((j) => j.payload.containsKey('filePath')), isTrue);
     });
   });
 }

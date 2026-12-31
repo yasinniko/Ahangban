@@ -1,4 +1,7 @@
 import 'package:app/presentation/providers/app_providers.dart';
+import 'package:app/presentation/providers/library_import_providers.dart';
+import 'package:app/presentation/features/library/import_panel.dart';
+import 'package:app/domain/entities/import_session.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,39 +48,72 @@ class _LibraryPageState extends ConsumerState<LibraryPage> {
     final page = ref.watch(libraryPagingProvider);
     final songs = page.songs;
 
-    if (songs.isEmpty && page.isLoading) {
-      return const Center(child: CircularProgressIndicator());
-    }
+    // Requery the visible library after an import reaches a terminal state.
+    ref.listen(importSessionsProvider, (previous, next) {
+      final old = previous?.asData?.value ?? const <ImportSession>[];
+      final now = next.asData?.value ?? const <ImportSession>[];
+      if (now.any(
+        (session) =>
+            !session.canCancel &&
+            old.any((before) => before.id == session.id && before.canCancel),
+      )) {
+        ref.read(libraryPagingProvider.notifier).loadInitial();
+      }
+    });
 
-    if (songs.isEmpty) {
-      return Center(
-        child: Text(
-          page.errorMessage ??
-              'Library is empty. Completed audio parse jobs will appear here.',
-          textAlign: TextAlign.center,
-        ),
-      );
-    }
-
-    return ListView.builder(
+    return CustomScrollView(
       controller: _controller,
-      itemCount: songs.length + (page.hasMore ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index >= songs.length) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
+      slivers: [
+        const SliverToBoxAdapter(child: ImportPanel()),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text('Library tracks (${songs.length} loaded)'),
+                ),
+                IconButton(
+                  tooltip: 'Refresh library',
+                  onPressed: page.isLoading
+                      ? null
+                      : () => ref
+                            .read(libraryPagingProvider.notifier)
+                            .loadInitial(),
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (songs.isEmpty)
+          SliverToBoxAdapter(
+            child: Center(
+              child: page.isLoading
+                  ? const CircularProgressIndicator()
+                  : Text(
+                      page.errorMessage ??
+                          'Library is empty. Choose a folder to import audio.',
+                    ),
+            ),
+          ),
+        SliverList.builder(
+          itemCount: songs.length,
+          itemBuilder: (context, index) {
+            final song = songs[index];
+            return ListTile(
+              leading: const Icon(Icons.audiotrack),
+              title: Text(song.title),
+              subtitle: Text(song.filePath),
+              dense: true,
+            );
+          },
+        ),
+        if (page.isLoading && songs.isNotEmpty)
+          const SliverToBoxAdapter(
             child: Center(child: CircularProgressIndicator()),
-          );
-        }
-
-        final song = songs[index];
-        return ListTile(
-          leading: const Icon(Icons.audiotrack),
-          title: Text(song.title),
-          subtitle: Text(song.filePath),
-          dense: true,
-        );
-      },
+          ),
+      ],
     );
   }
 }

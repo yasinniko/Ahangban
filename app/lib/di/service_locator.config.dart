@@ -21,6 +21,7 @@ import '../application/enrich_metadata_use_case.dart' as _i993;
 import '../application/execute_undo_use_case.dart' as _i280;
 import '../application/export_logs_use_case.dart' as _i908;
 import '../application/handle_corrupted_file_use_case.dart' as _i1054;
+import '../application/library_import_coordinator.dart' as _i252;
 import '../application/preview_organization_use_case.dart' as _i331;
 import '../application/resolve_duplicates_use_case.dart' as _i335;
 import '../application/restore_database_use_case.dart' as _i229;
@@ -30,6 +31,7 @@ import '../bootstrap/bootstrap.dart' as _i944;
 import '../core/config/provider_secrets.dart' as _i185;
 import '../core/logging/app_logger.dart' as _i412;
 import '../data/dashboard/drift_dashboard_repository.dart' as _i65;
+import '../data/imports/drift_import_repository.dart' as _i260;
 import '../data/integrity/drift_integrity_repository.dart' as _i88;
 import '../data/job_queue/drift_job_queue_repository.dart' as _i124;
 import '../data/job_queue/job_executor.dart' as _i365;
@@ -84,11 +86,21 @@ extension GetItInjectableX on _i174.GetIt {
     gh.lazySingleton<_i543.LocalDirectoryScanner>(
       () => _i543.LocalDirectoryScanner(gh<_i412.AppLogger>()),
     );
+    gh.lazySingleton<_i260.DriftImportRepository>(
+      () => _i260.DriftImportRepository(gh<_i951.AppDatabase>()),
+    );
     gh.lazySingleton<_i732.ProviderResponseCacheStore>(
       () => _i732.ProviderResponseCacheStore(gh<_i951.AppDatabase>()),
     );
     gh.factory<_i280.ExecuteUndoUseCase>(
       () => _i280.ExecuteUndoUseCase(gh<_i842.ITagEditorRepository>()),
+    );
+    gh.factory<_i970.ScanAndEnqueueUseCase>(
+      () => _i970.ScanAndEnqueueUseCase(
+        gh<_i543.LocalDirectoryScanner>(),
+        gh<_i260.DriftImportRepository>(),
+        gh<_i412.AppLogger>(),
+      ),
     );
     gh.lazySingleton<_i881.ISettingsRepository>(
       () => _i201.DriftSettingsRepository(
@@ -101,12 +113,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i732.ProviderResponseCacheStore>(),
         gh<_i94.ApiRateLimiter>(),
         gh<_i412.AppLogger>(),
-      ),
-    );
-    gh.factory<_i944.BootstrapUseCase>(
-      () => _i944.BootstrapUseCase(
-        gh<_i412.AppLogger>(),
-        gh<_i951.AppDatabase>(),
       ),
     );
     gh.lazySingleton<_i274.IDashboardRepository>(
@@ -169,13 +175,6 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i412.AppLogger>(),
       ),
     );
-    gh.factory<_i970.ScanAndEnqueueUseCase>(
-      () => _i970.ScanAndEnqueueUseCase(
-        gh<_i543.LocalDirectoryScanner>(),
-        gh<_i854.IJobQueueRepository>(),
-        gh<_i412.AppLogger>(),
-      ),
-    );
     gh.lazySingleton<_i513.IMetadataProviderPlugin>(
       () => _i643.AcoustIdPlugin(
         gh<_i1032.ProviderHttpClient>(),
@@ -197,7 +196,7 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i412.AppLogger>(),
       ),
     );
-    gh.factory<_i365.JobExecutor>(
+    gh.lazySingleton<_i365.JobExecutor>(
       () => _i365.JobExecutor(
         gh<_i854.IJobQueueRepository>(),
         gh<_i412.AppLogger>(),
@@ -215,6 +214,13 @@ extension GetItInjectableX on _i174.GetIt {
         gh<_i513.IMetadataProviderPlugin>(instanceName: 'acoustid'),
       ),
     );
+    gh.factory<_i944.BootstrapUseCase>(
+      () => _i944.BootstrapUseCase(
+        gh<_i412.AppLogger>(),
+        gh<_i951.AppDatabase>(),
+        gh<_i854.IJobQueueRepository>(),
+      ),
+    );
     gh.factory<_i1054.HandleCorruptedFileUseCase>(
       () => _i1054.HandleCorruptedFileUseCase(
         gh<_i112.IIntegrityRepository>(),
@@ -226,6 +232,15 @@ extension GetItInjectableX on _i174.GetIt {
       () => _i993.EnrichMetadataUseCase(
         gh<_i294.IMusicLibraryRepository>(),
         gh<_i405.MetadataPluginRegistry>(),
+        gh<_i854.IJobQueueRepository>(),
+        gh<_i412.AppLogger>(),
+      ),
+    );
+    gh.lazySingleton<_i252.LibraryImportCoordinator>(
+      () => _i252.LibraryImportCoordinator(
+        gh<_i260.DriftImportRepository>(),
+        gh<_i970.ScanAndEnqueueUseCase>(),
+        gh<_i365.JobExecutor>(),
         gh<_i854.IJobQueueRepository>(),
         gh<_i412.AppLogger>(),
       ),

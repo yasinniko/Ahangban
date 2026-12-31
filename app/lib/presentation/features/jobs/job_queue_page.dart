@@ -15,9 +15,7 @@ class JobQueuePage extends ConsumerWidget {
 
     return jobsAsync.when(
       loading: () => const Center(child: CircularProgressIndicator()),
-      error: (error, _) => Center(
-        child: Text('Failed to load jobs: $error'),
-      ),
+      error: (error, _) => Center(child: Text('Failed to load jobs: $error')),
       data: (jobs) {
         if (jobs.isEmpty) {
           return const Center(
@@ -43,8 +41,7 @@ class JobQueuePage extends ConsumerWidget {
                 (j) =>
                     j.type == JobType.undo &&
                     (j.status == JobStatus.paused ||
-                        j.status == JobStatus.pending ||
-                        j.status == JobStatus.failed),
+                        j.status == JobStatus.pending),
               )
               .toList(growable: false),
           orElse: () => const <Job>[],
@@ -67,10 +64,7 @@ class JobQueuePage extends ConsumerWidget {
           padding: const EdgeInsets.all(16),
           children: [
             if (undoReady.isNotEmpty) ...[
-              const _JobSectionHeader(
-                title: 'UNDO READY',
-                count: null,
-              ),
+              const _JobSectionHeader(title: 'UNDO READY', count: null),
               ...undoReady.map(
                 (job) => _JobTile(
                   job: job,
@@ -79,15 +73,15 @@ class JobQueuePage extends ConsumerWidget {
                       ref.read(jobActionsProvider.notifier).runUndo(job),
                   onPause: job.canPause
                       ? () =>
-                          ref.read(jobActionsProvider.notifier).pause(job.id)
+                            ref.read(jobActionsProvider.notifier).pause(job.id)
                       : null,
                   onResume: job.canResume
                       ? () =>
-                          ref.read(jobActionsProvider.notifier).resume(job.id)
+                            ref.read(jobActionsProvider.notifier).resume(job.id)
                       : null,
                   onCancel: job.canCancel
                       ? () =>
-                          ref.read(jobActionsProvider.notifier).cancel(job.id)
+                            ref.read(jobActionsProvider.notifier).cancel(job.id)
                       : null,
                 ),
               ),
@@ -98,15 +92,7 @@ class JobQueuePage extends ConsumerWidget {
                 title: 'ORGANIZATION HISTORY',
                 count: orgHistory.length,
               ),
-              ...orgHistory.map(
-                (job) => _JobTile(
-                  job: job,
-                  onUndo: job.type == JobType.undo
-                      ? () =>
-                          ref.read(jobActionsProvider.notifier).runUndo(job)
-                      : null,
-                ),
-              ),
+              ...orgHistory.map((job) => _JobTile(job: job)),
               const SizedBox(height: 16),
             ],
             for (final status in [
@@ -125,30 +111,31 @@ class JobQueuePage extends ConsumerWidget {
                 ...grouped[status]!.map(
                   (job) => _JobTile(
                     job: job,
-                    emphasizeUndo: job.type == JobType.undo &&
+                    emphasizeUndo:
+                        job.type == JobType.undo &&
                         (job.status == JobStatus.paused ||
                             job.status == JobStatus.pending),
-                    onUndo: job.type == JobType.undo &&
-                            job.status != JobStatus.completed &&
-                            job.status != JobStatus.cancelled
-                        ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .runUndo(job)
+                    onUndo:
+                        job.type == JobType.undo &&
+                            (job.status == JobStatus.pending ||
+                                job.status == JobStatus.paused)
+                        ? () =>
+                              ref.read(jobActionsProvider.notifier).runUndo(job)
                         : null,
                     onPause: job.canPause
                         ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .pause(job.id)
+                              .read(jobActionsProvider.notifier)
+                              .pause(job.id)
                         : null,
                     onResume: job.canResume
                         ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .resume(job.id)
+                              .read(jobActionsProvider.notifier)
+                              .resume(job.id)
                         : null,
                     onCancel: job.canCancel
                         ? () => ref
-                            .read(jobActionsProvider.notifier)
-                            .cancel(job.id)
+                              .read(jobActionsProvider.notifier)
+                              .cancel(job.id)
                         : null,
                   ),
                 ),
@@ -162,10 +149,7 @@ class JobQueuePage extends ConsumerWidget {
 }
 
 class _JobSectionHeader extends StatelessWidget {
-  const _JobSectionHeader({
-    required this.title,
-    required this.count,
-  });
+  const _JobSectionHeader({required this.title, required this.count});
 
   final String title;
   final int? count;

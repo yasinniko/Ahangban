@@ -44,8 +44,7 @@ class _FakeJobQueue implements IJobQueueRepository {
     JobStatus? status,
     int limit = 100,
     int offset = 0,
-  }) =>
-      TaskEither.right(List.unmodifiable(enqueued));
+  }) => TaskEither.right(List.unmodifiable(enqueued));
 
   @override
   AppTask<Job> getById(String jobId) {
@@ -69,13 +68,21 @@ class _FakeJobQueue implements IJobQueueRepository {
   AppTask<Job> cancel(String jobId) => getById(jobId);
 
   @override
-  AppTask<Job> updateProgress(String jobId, double progress) => getById(jobId);
-
+  AppTask<JobRun?> claim(String jobId) => TaskEither.right(null);
   @override
-  AppTask<Job> markCompleted(String jobId) => getById(jobId);
-
+  AppTask<bool> checkpoint(JobRun run) => TaskEither.right(false);
   @override
-  AppTask<Job> markFailed(String jobId, String errorMessage) => getById(jobId);
+  AppTask<Job> complete(JobRun run, {Future<void> Function()? commit}) =>
+      getById(run.job.id);
+  @override
+  AppTask<Job> fail(JobRun run, String errorMessage) => getById(run.job.id);
+  @override
+  AppTask<void> release(JobRun run) => TaskEither.right(null);
+  @override
+  AppTask<int> recoverInterruptedJobs() => TaskEither.right(0);
+  @override
+  AppTask<List<Job>> listRunnableJobs({String? sessionId, int limit = 32}) =>
+      listJobs(status: JobStatus.pending, limit: limit);
 }
 
 Song _song({
@@ -107,15 +114,9 @@ void main() {
     test('renders %artist% - %title% with extension', () {
       final result = engine.render(
         template: '%artist% - %title%',
-        context: SongNamingContext(
-          song: _song(),
-          extension: '.mp3',
-        ),
+        context: SongNamingContext(song: _song(), extension: '.mp3'),
       );
-      expect(
-        result.getOrElse((_) => ''),
-        equals('Artist A - Hello.mp3'),
-      );
+      expect(result.getOrElse((_) => ''), equals('Artist A - Hello.mp3'));
     });
 
     test('sanitizes reserved characters', () {
@@ -144,10 +145,7 @@ void main() {
       const engine = FolderOrganizationEngine();
       final result = engine.buildDestinationPath(
         libraryRoot: r'H:\Music',
-        context: SongNamingContext(
-          song: _song(),
-          extension: '.mp3',
-        ),
+        context: SongNamingContext(song: _song(), extension: '.mp3'),
       );
       expect(
         result.getOrElse((_) => ''),
@@ -172,9 +170,7 @@ void main() {
         },
       );
 
-      final preview = result.getOrElse(
-        (_) => const PreviewResult(changes: []),
-      );
+      final preview = result.getOrElse((_) => const PreviewResult(changes: []));
       expect(preview.isDryRun, isTrue);
       expect(preview.changes, hasLength(1));
       expect(preview.changes.first.willChange, isTrue);
@@ -195,9 +191,7 @@ void main() {
         libraryRoot: r'H:\Music',
         renameOnlyTemplate: '%artist% - %title%',
       );
-      final preview = result.getOrElse(
-        (_) => const PreviewResult(changes: []),
-      );
+      final preview = result.getOrElse((_) => const PreviewResult(changes: []));
       expect(
         preview.changes.first.proposedPath,
         equals(p.join(r'C:\lib\raw', 'Artist A - Hello.mp3')),
@@ -233,13 +227,11 @@ void main() {
           calls.add('write:$path:${tags.title}');
           return path;
         },
-        moveFile: ({
-          required String sourcePath,
-          required String destinationPath,
-        }) {
-          calls.add('move:$sourcePath->$destinationPath');
-          return destinationPath;
-        },
+        moveFile:
+            ({required String sourcePath, required String destinationPath}) {
+              calls.add('move:$sourcePath->$destinationPath');
+              return destinationPath;
+            },
       );
       final queue = _FakeJobQueue();
       final apply = ApplyOrganizationUseCase.forTesting(tagEditor, queue);
@@ -249,7 +241,12 @@ void main() {
           FileChangePreview(
             songId: 's1',
             currentPath: r'C:\lib\raw\track.mp3',
-            proposedPath: p.join(r'H:\Music', 'Artist A', 'Album B', '03 - Hello.mp3'),
+            proposedPath: p.join(
+              r'H:\Music',
+              'Artist A',
+              'Album B',
+              '03 - Hello.mp3',
+            ),
             tagChanges: const TagWriteRequest(
               songId: 's1',
               filePath: r'C:\lib\raw\track.mp3',
@@ -289,19 +286,14 @@ void main() {
           throw FileSystemException('Permission denied', path);
         },
         writeTags: ({required String path, required AudioTags tags}) => path,
-        moveFile: ({
-          required String sourcePath,
-          required String destinationPath,
-        }) =>
-            destinationPath,
+        moveFile:
+            ({required String sourcePath, required String destinationPath}) =>
+                destinationPath,
       );
 
       final result = await repo.readTags(r'C:\locked.mp3').run();
       expect(result.isLeft(), isTrue);
-      expect(
-        result.fold((f) => f, (_) => null),
-        isA<InfrastructureFailure>(),
-      );
+      expect(result.fold((f) => f, (_) => null), isA<InfrastructureFailure>());
     });
   });
 }
