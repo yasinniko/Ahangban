@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:app/application/backup_database_use_case.dart';
 import 'package:app/domain/entities/app_settings.dart';
 import 'package:app/presentation/core/failure_mapper.dart';
@@ -138,9 +136,12 @@ class _SettingsForm extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
-          onPressed: () => _restore(context, ref),
+          onPressed: null,
           icon: const Icon(Icons.restore_outlined),
           label: const Text('Restore database'),
+        ),
+        const Text(
+          'Offline restore is temporarily unavailable; keep your backup files.',
         ),
       ],
     );
@@ -169,87 +170,9 @@ class _SettingsForm extends ConsumerWidget {
         .call(destinationPath: path)
         .run();
     result.match(
-      (failure) => messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
+      (failure) =>
+          messages.show(FailureMapper.toUserMessage(failure), isError: true),
       (saved) => messages.show('Backup saved: $saved'),
-    );
-  }
-
-  Future<void> _restore(BuildContext context, WidgetRef ref) async {
-    final messages = ref.read(uiMessageProvider.notifier);
-    final directory = await getApplicationDocumentsDirectory();
-    if (!context.mounted) {
-      return;
-    }
-
-    final path = await _promptPath(
-      context,
-      title: 'Restore database',
-      initialPath: directory.path,
-      confirmLabel: 'Continue',
-      hint: 'Full path to a .sqlite backup file',
-    );
-    if (path == null || path.isEmpty || !context.mounted) {
-      return;
-    }
-
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Restore database?'),
-        content: const Text(
-          'The app will replace the live database and must be restarted '
-          'after restore completes.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Restore'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !context.mounted) {
-      return;
-    }
-
-    final result = await ref
-        .read(restoreDatabaseUseCaseProvider)
-        .call(backupPath: path)
-        .run();
-    if (!context.mounted) {
-      return;
-    }
-    result.match(
-      (failure) => messages.show(
-        FailureMapper.toUserMessage(failure),
-        isError: true,
-      ),
-      (_) {
-        messages.show('Database restored. Please restart MuseSync.');
-        showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Restart required'),
-            content: const Text(
-              'Close and reopen MuseSync to load the restored database.',
-            ),
-            actions: [
-              FilledButton(
-                onPressed: () => exit(0),
-                child: const Text('Exit now'),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 

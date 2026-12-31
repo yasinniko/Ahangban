@@ -4,6 +4,9 @@ import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:injectable/injectable.dart';
 import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
+
+import 'database_location.dart';
 
 part 'app_database.g.dart';
 
@@ -188,8 +191,16 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.forTesting(super.executor);
 
   /// Absolute path of the live SQLite file (backup / restore).
-  static String get databaseFilePath =>
-      p.join(Directory.systemTemp.path, 'musesync_phase1.sqlite');
+  static String get databaseFilePath {
+    final location = _location;
+    if (location == null || !location.activated) {
+      throw StateError('Database location has not been activated');
+    }
+    return location.path;
+  }
+
+  static bool reservesDatabasePath(String destination) =>
+      _location?.reservesPath(destination) ?? false;
 
   @override
   int get schemaVersion => 7;
@@ -247,21 +258,27 @@ class AppDatabase extends _$AppDatabase {
 
   // Held until process exit. Startup recovery must not revoke a live worker
   // in another application process using the same SQLite file.
-  static RandomAccessFile? _processLock;
-  static Future<void> acquireProcessLock() async {
-    final lock = await File(
-      '$databaseFilePath.lock',
-    ).open(mode: FileMode.append);
-    try {
-      await lock.lock(FileLock.exclusive);
-      _processLock = lock;
-    } catch (_) {
-      await lock.close();
-      rethrow;
+  static DatabaseLocation? _location;
+  static Future<DatabaseLocation> acquireProcessLock() async {
+    if (_location != null) {
+      throw StateError('Database location already prepared');
     }
+    final support = await getApplicationSupportDirectory();
+    final directory = Directory(p.join(support.path, 'database'));
+    await directory.create(recursive: true);
+    return _location = await DatabaseLocation.prepare(
+      legacyPath: p.join(Directory.systemTemp.path, 'musesync_phase1.sqlite'),
+      durablePath: p.join(directory.path, 'musesync_phase1.sqlite'),
+    );
   }
 
-  static bool get holdsProcessLock => _processLock != null;
+  static bool get holdsProcessLock => _location?.activated ?? false;
+
+  static Future<void> completeInitialization() async {
+    final location = _location;
+    if (location == null) throw StateError('Database not prepared');
+    await location.completeInitialization();
+  }
 }
 
 /// Strict requirement: Drift (SQLite) must run in a Background Isolate.

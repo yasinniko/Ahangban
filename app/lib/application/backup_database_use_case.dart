@@ -14,10 +14,14 @@ import 'package:path/path.dart' as p;
 /// WAL writers may still be active.
 @injectable
 class BackupDatabaseUseCase {
-  BackupDatabaseUseCase(this._db, this._logger);
+  BackupDatabaseUseCase(this._db, this._logger)
+    : _reservesPath = AppDatabase.reservesDatabasePath;
+
+  BackupDatabaseUseCase.forTesting(this._db, this._logger, this._reservesPath);
 
   final AppDatabase _db;
   final AppLogger _logger;
+  final bool Function(String) _reservesPath;
 
   AppTask<String> call({required String destinationPath}) {
     return TaskEither(() async {
@@ -31,9 +35,16 @@ class BackupDatabaseUseCase {
 
         final destFile = File(dest);
         await destFile.parent.create(recursive: true);
-        if (await destFile.exists()) {
-          await destFile.delete();
+        if (_reservesPath(dest)) {
+          return const Left(
+            ValidationFailure(
+              'Backup destination is reserved by library storage',
+            ),
+          );
         }
+        // Exclusive reservation rejects existing files, symlinks and races
+        // rather than deleting them. VACUUM INTO accepts an empty file.
+        await destFile.create(exclusive: true);
 
         // Escape single quotes for the SQL literal.
         final escaped = dest.replaceAll("'", "''");
@@ -46,10 +57,7 @@ class BackupDatabaseUseCase {
           return Left(error);
         }
         return Left(
-          InfrastructureFailure(
-            'Database backup failed',
-            cause: error,
-          ),
+          InfrastructureFailure('Database backup failed', cause: error),
         );
       }
     });
