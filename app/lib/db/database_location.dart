@@ -2,8 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
+import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqlite3/sqlite3.dart';
+
+part 'offline_restore_review.dart';
 
 enum DatabaseStartupMode { ready, confirmMigration, confirmFresh }
 
@@ -145,6 +148,23 @@ class DatabaseLocation {
     return version;
   }
 
+  static void _checkIdle(Database db) {
+    if (db
+            .select(
+              "SELECT 1 FROM job_records WHERE status NOT IN ('completed','failed','cancelled') OR lease_token IS NOT NULL OR recovery_review <> 0 LIMIT 1",
+            )
+            .isNotEmpty ||
+        db
+            .select(
+              "SELECT 1 FROM import_session_records WHERE state NOT IN ('completed','failed','cancelled') OR scan_lease IS NOT NULL LIMIT 1",
+            )
+            .isNotEmpty) {
+      throw StateError(
+        'Active or uncertain library work requires review before offline restore',
+      );
+    }
+  }
+
   static bool _valueEqual(Object? a, Object? b) {
     if (a is List<int> && b is List<int>) {
       if (a.length != b.length) return false;
@@ -215,10 +235,23 @@ class DatabaseLocation {
     );
   }
 
+  static Database _openSnapshotSource(String sourcePath, bool hasSidecars) {
+    return hasSidecars
+        ? sqlite3.open(sourcePath, mode: OpenMode.readOnly)
+        : sqlite3.open(
+            Uri.file(sourcePath, windows: Platform.isWindows)
+                .replace(queryParameters: {'mode': 'ro', 'immutable': '1'})
+                .toString(),
+            mode: OpenMode.readOnly,
+            uri: true,
+          );
+  }
+
   static Future<void> _snapshotFiles(
     String legacyPath,
     String path, {
     required bool create,
+    bool requireIdle = false,
   }) async {
     if (!_regular(legacyPath) || File(legacyPath).lengthSync() == 0) {
       throw StateError('Legacy database unavailable or empty');
@@ -235,15 +268,7 @@ class DatabaseLocation {
     // Never use immutable when a WAL or journal exists: committed WAL pages
     // must participate in the logical copy. The stat checks below detect
     // ordinary external changes in either case.
-    final source = hasSidecars
-        ? sqlite3.open(legacyPath, mode: OpenMode.readOnly)
-        : sqlite3.open(
-            Uri.file(legacyPath, windows: Platform.isWindows)
-                .replace(queryParameters: {'mode': 'ro', 'immutable': '1'})
-                .toString(),
-            mode: OpenMode.readOnly,
-            uri: true,
-          );
+    final source = _openSnapshotSource(legacyPath, hasSidecars);
     try {
       source.execute('PRAGMA query_only=ON');
       final dataVersion = source
@@ -252,7 +277,8 @@ class DatabaseLocation {
           .columnAt(0);
       source.execute('BEGIN');
       try {
-        _checkDb(source);
+        _checkDb(source, finalSchema: requireIdle);
+        if (requireIdle) _checkIdle(source);
         if (create) {
           await File(path).create(exclusive: true);
         }
@@ -268,6 +294,7 @@ class DatabaseLocation {
             copy.execute('PRAGMA journal_mode=DELETE');
           }
           _verifySnapshot(source, copy);
+          if (requireIdle) _checkIdle(copy);
         } finally {
           copy.close();
         }
@@ -309,6 +336,13 @@ class DatabaseLocation {
   static Future<DatabaseLocation> prepare({
     required String legacyPath,
     required String durablePath,
+  }) => _prepare(legacyPath: legacyPath, durablePath: durablePath);
+
+  static Future<DatabaseLocation> _prepare({
+    required String legacyPath,
+    required String durablePath,
+    bool requireInitialized = false,
+    bool allowRestoreReview = false,
   }) async {
     final legacy = _canonical(legacyPath);
     final durable = _canonical(durablePath);
@@ -328,6 +362,16 @@ class DatabaseLocation {
         locks,
         DatabaseStartupMode.ready,
       );
+      if (!allowRestoreReview && _RestoreFiles(durable).anyArtifact()) {
+        throw StateError('Offline restore review exists; startup is held');
+      }
+      if (requireInitialized &&
+          (!_regular(location._intent.path) ||
+              !_regular(location._complete.path))) {
+        throw StateError(
+          'Offline restore requires an initialized durable library',
+        );
+      }
       final legacyExists = _regular(legacy);
       final legacySidecars = _sidecars(legacy);
       final durableExists = _regular(durable);
@@ -478,6 +522,7 @@ class DatabaseLocation {
         '.location-verified',
         '.location-activated',
         '.location-complete',
+        ..._RestoreFiles.suffixes,
       ]) {
         if (p.equals(target, '$base$suffix')) return true;
       }
