@@ -76,4 +76,45 @@ SHA-verified locked packages and SQLite 3.53.4 native asset:
   and `PreviewOrganizationUseCase dry-run rename-only template stays in same directory`.
   No new failures observed. The full suite is not declared PASS.
 
-Windows retesting of the changed diagnostics remains a separate native gate.
+
+## Native Windows retest (2026-12-31, owner-observed)
+
+After a normal application restart, the owner supplied a successful native
+Windows launch log: the build completed in 17.4 seconds, Drift connected,
+zero interrupted claims were recovered, the Rust bridge responded, and
+bootstrap completed in 168 ms. Temporary build-directory warnings were
+nonfatal. This is a restart with a completed queue, not a crash-in-flight test.
+
+Two subsequent explicit imports of the same folder (one before and one after
+the diagnostics change) each recorded the following SQLite results:
+
+| Counter | Each repeat import |
+|---|---:|
+| Schema | 7 |
+| Total files | 1,646 |
+| Discovered audio candidates | 1,642 |
+| New queued | 8 |
+| New processed Songs | 0 |
+| Skipped | 1,638 |
+| Duplicate disposition | 1,634 |
+| Unsupported disposition | 4 |
+| Failed | 8 |
+| Cancelled / scan errors | 0 |
+| Total persisted Songs | 1,634 |
+
+Both sessions finished with scan_complete=1 and only eight failed jobs in
+their respective session's queue. The final post-change session persisted
+four empty-file diagnostics, one MP3/FLAC header mismatch, one MP3/Ogg
+header mismatch, one unknown/invalid header, and one unchanged native
+inspection rejection. Counts and diagnostic categories match the original
+observations. No additional Songs were created in either repeat import.
+
+**Owner-observed native acceptance:** normal restart, repeat discovery,
+completed-job deduplication, retry of failed candidates, and distinct
+post-change error messages PASS for this specific folder. No source files,
+paths, tags, session identifiers or debugger addresses are published. Native
+pause/cancel during execution, crash-in-flight recovery, physical interruption,
+mobile/scoped storage, and broad playback/codec claims remain unverified.
+The Windows test command was provided but its framework test output was not
+supplied; the native database/diagnostic observations are not a claim that
+the complete post-hotfix Windows test suite passed.
