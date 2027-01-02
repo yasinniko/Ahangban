@@ -107,6 +107,22 @@ void main() {
       );
     });
 
+    test('only scans the selected folder with spaces and Persian text', () async {
+      final chosen = Directory(p.join(tempDir.path, 'آهنگ های من'));
+      await chosen.create();
+      await File(p.join(chosen.path, 'داخل.wav')).writeAsString('WAV');
+      await File(p.join(tempDir.path, 'outside.wav')).writeAsString('WAV');
+      final container = createContainer();
+      addTearDown(container.dispose);
+      final notifier = container.read(scanNotifierProvider.notifier);
+      await notifier.startScan(chosen.path);
+      final state = container.read(scanNotifierProvider);
+      expect(state.errorMessage, isNull);
+      expect(state.enqueuedCount, 1);
+      expect(state.isScanning, isFalse);
+      expect(await File(p.join(tempDir.path, 'outside.wav')).readAsString(), 'WAV');
+    });
+
     test('Scan empty directory enqueues 0 jobs', () async {
       final container = createContainer();
       final notifier = container.read(scanNotifierProvider.notifier);

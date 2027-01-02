@@ -10,10 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 class _ReviewJournal implements FileOperationJournal {
   int inspections = 0;
+  bool resolved = false;
 
   @override
   Future<List<InterruptedFileOperation>> interruptedOperations() async =>
-      const [
+      resolved ? const <InterruptedFileOperation>[] : const [
         InterruptedFileOperation('operation-1', FileOperationPhase.executing),
       ];
 
@@ -54,6 +55,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('SHA-256'), findsOneWidget);
     expect(journal.inspections, 1);
+  });
+
+  testWidgets('refresh clears resolved work without inspecting files', (tester) async {
+    final journal = _ReviewJournal();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: const [AppLocalizationsDelegate()],
+        home: RecoveryCenterPage(journal: journal),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('executing'), findsOneWidget);
+    journal.resolved = true;
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('executing'), findsNothing);
+    expect(find.text('Inspect operation'), findsNothing);
+    expect(journal.inspections, 0);
+    expect(tester.takeException(), isNull);
   });
 
   test('lists persisted interrupted phases without changing them', () async {
